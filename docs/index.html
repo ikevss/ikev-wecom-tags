@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ikev企微客户标签助手 — 把企业微信里的老客户，理出秩序</title>
+<meta name="description" content="一个 Claude Code 插件：在对话里盘点企业微信里的存量客户，定分类方案，批量打标签、改备注、回读核对、一键撤销。只走官方接口，客户数据留在本机。">
+<link rel="icon" href="icon.png">
+<style>
+:root{
+  --bg:#fff;--fg:#1f2937;--ink:#0f172a;--muted:#566b84;--faint:#64748b;
+  --line:#dbe7f7;--soft:#f3f8ff;--warm:#fff8e8;--accent:#2563eb;--accent-ink:#1d4ed8;--amber:#f59e0b;
+  --chip:#e8f0fd;--chip-ink:#3b5b8c;--warn:#b45309;--warn-bg:#fef3c7;
+  --ok:#15803d;--ok-bg:#dcfce7;
+  --sans:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"SF Mono","Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* 顶栏 */
+.nav{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--ink);text-decoration:none;font-size:16px}
+.brand svg{flex:none}
+.nav ul{display:flex;align-items:center;gap:26px;list-style:none;margin:0;padding:0;font-size:14.5px}
+.nav ul li{display:flex;align-items:center}
+.nav ul a{color:var(--muted);text-decoration:none;line-height:1.4}
+.nav ul a:hover{color:var(--accent-ink)}
+.nav .gh{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;line-height:1.4;text-decoration:none;color:var(--ink)}
+.nav .gh:hover{border-color:var(--accent)}
+
+/* 首屏 */
+.hero{padding:64px 0 64px;background:var(--soft);border-bottom:1px solid var(--line);overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);margin-bottom:22px}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--amber);display:inline-block}
+h1{font-size:44px;line-height:1.22;margin:0 0 20px;font-weight:600;color:var(--ink);text-wrap:balance}
+.lead{font-size:17px;color:var(--muted);margin:0 0 30px;max-width:34em}
+.cmd{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #cfe0f5;border-radius:10px;padding:10px 10px 10px 16px;max-width:560px}
+.cmd code{flex:1;font-family:var(--mono);font-size:14px;color:var(--ink);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.cmd code::-webkit-scrollbar{display:none}
+.cmd button{flex:none;border:0;background:var(--accent);color:#fff;border-radius:7px;padding:8px 14px;font:inherit;font-size:13.5px;cursor:pointer;font-family:var(--sans);transition:background .15s ease,transform .1s ease}
+.cmd button:hover{background:var(--accent-ink)}
+.cmd button:active{transform:scale(.97)}
+.cmd button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:20px;font-size:13.5px;color:var(--muted);list-style:none;padding:0}
+.hero .meta li{display:flex;align-items:center;gap:6px}
+.hero .meta svg{flex:none;color:var(--ok)}
+
+/* 首屏右侧：演示动画 */
+.stage{position:relative;background:#fff;border:1px solid #cfe0f5;border-radius:16px;padding:12px 12px 0;max-width:520px;width:100%;box-shadow:0 1px 0 rgba(37,99,235,.04)}
+.stage canvas{display:block;width:100%;height:auto;border-radius:10px;background:#f6faff}
+.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 4px 0}
+.stage-tag{font-size:11.5px;line-height:1;color:var(--muted)}
+.stage-ctl{display:flex;gap:6px}
+.stage-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;min-width:28px;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);font:inherit;font-size:12px;font-family:var(--sans);cursor:pointer;transition:color .15s ease,border-color .15s ease,background .15s ease}
+.stage-btn:hover{color:var(--accent-ink);border-color:var(--accent)}
+.stage-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stage-btn[aria-pressed="true"]{color:var(--accent-ink);border-color:#bfdbfe;background:#eff6ff}
+.stage-btn svg{flex:none}
+.stage-cap{margin:0;padding:7px 4px 12px;font-size:13.5px;line-height:1.6;color:var(--muted);min-height:52px;transition:opacity .22s ease}
+.stage-cap.swap{opacity:0}
+
+/* 通用节 */
+section{padding:76px 0}
+section[id]{scroll-margin-top:64px}
+section + section{border-top:1px solid var(--line)}
+.kicker{font-size:13px;letter-spacing:.06em;color:var(--accent-ink);margin:0 0 8px}
+h2{font-size:29px;line-height:1.3;margin:0 0 12px;font-weight:600;color:var(--ink);text-wrap:balance}
+.sect-lead{color:var(--muted);margin:0 0 36px;max-width:42em}
+
+/* 三种乱法 */
+.pains{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.pain{border:1px solid var(--line);border-radius:12px;padding:24px}
+.pain .ic{width:34px;height:34px;border-radius:8px;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--accent);margin-bottom:14px}
+.pain h3{font-size:16.5px;margin:0 0 6px;color:var(--ink);font-weight:600}
+.pain p{margin:0;font-size:14.5px;color:var(--muted)}
+
+/* 四步 */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.step{padding:26px 24px;border-left:1px solid var(--line)}
+.step:first-child{border-left:0}
+.step .n{font-family:Georgia,"Times New Roman",serif;font-size:14px;color:var(--accent);margin-bottom:14px}
+.step h3{font-size:16.5px;margin:0 0 6px;color:var(--ink);font-weight:600}
+.step p{margin:0;font-size:14px;color:var(--muted)}
+.step p code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:4px;color:var(--chip-ink)}
+
+/* 能力 */
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.feat{border:1px solid var(--line);border-radius:12px;padding:22px 24px;display:flex;gap:14px;align-items:flex-start}
+.feat .ic{flex:none;width:36px;height:36px;border-radius:9px;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.feat h3{font-size:16px;margin:0 0 4px;color:var(--ink);font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.feat h3 code{font-family:var(--mono);font-size:11.5px;font-weight:400;color:var(--chip-ink);background:var(--chip);border-radius:4px;padding:1px 6px}
+.feat p{margin:0;font-size:14px;color:var(--muted)}
+
+/* 约束 */
+.guards{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.guard{border:1px solid var(--line);border-radius:12px;padding:24px}
+.guard h3{font-size:16.5px;margin:0 0 6px;color:var(--ink);font-weight:600;display:flex;gap:10px;align-items:center}
+.guard h3 i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+.guard p{margin:0;font-size:14.5px;color:var(--muted)}
+.guard p code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:4px;color:var(--chip-ink)}
+
+/* 安装 */
+.install{background:var(--soft);border-radius:16px;padding:40px 44px;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.install h2{margin-bottom:10px}
+.install p{color:var(--muted);margin:0 0 22px;font-size:15px}
+.install .cmd{background:#fff;max-width:none}
+.install .cmd code{white-space:normal;word-break:break-all}
+.install ol{margin:0;padding-left:20px;font-size:14.5px;color:var(--muted)}
+.install ol li{margin-bottom:8px}
+.install ol li b{color:var(--ink);font-weight:600}
+.install ol code{font-family:var(--mono);font-size:12.5px;background:#fff;border:1px solid var(--line);padding:1px 5px;border-radius:4px;color:var(--ink)}
+
+/* 问答 */
+.faq{max-width:760px}
+.faq details{border-bottom:1px solid var(--line);padding:18px 0}
+.faq summary{cursor:pointer;list-style:none;font-weight:600;color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:15.5px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-weight:400;font-size:20px;color:var(--muted);line-height:1}
+.faq summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.faq details[open] summary::after{content:"−"}
+.faq details p{margin:10px 0 0;color:var(--muted);font-size:14.5px}
+.faq details p code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:4px;color:var(--chip-ink)}
+
+/* 页脚 */
+footer{border-top:1px solid var(--line);padding:36px 0 44px;font-size:13.5px;color:var(--muted)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px 28px;align-items:center}
+footer .fb{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:600}
+footer a{color:var(--muted);text-decoration:none}
+footer a:hover{color:var(--ink)}
+
+@media(max-width:1000px){
+  .hero{padding:48px 0 52px}
+  .hero .wrap{grid-template-columns:1fr;gap:36px}
+  .stage{max-width:520px;margin:0 auto}
+  h1{font-size:38px}
+}
+@media(max-width:900px){
+  .steps{grid-template-columns:1fr 1fr}
+  .step:nth-child(3){border-left:0}
+  .step:nth-child(n+3){border-top:1px solid var(--line)}
+  .feats{grid-template-columns:1fr 1fr}
+  .install{grid-template-columns:1fr;padding:30px 26px}
+  .nav ul li:not(:nth-last-child(-n+2)){display:none}
+}
+@media(max-width:600px){
+  .wrap{padding:0 18px}
+  h1{font-size:31px}
+  h2{font-size:24px}
+  section{padding:54px 0}
+  .pains,.feats,.guards{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  .step{border-left:0;border-top:1px solid var(--line)}
+  .step:first-child{border-top:0}
+  .cmd{flex-direction:column;align-items:stretch;padding:12px}
+  .cmd code{white-space:normal;word-break:break-all}
+  .brand span{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="3" width="16" height="5" rx="2.5" fill="#222326"/><rect x="1" y="9" width="11" height="5" rx="2.5" fill="#222326"/><rect x="1" y="15" width="13" height="5" rx="2.5" fill="#222326"/><circle cx="18" cy="17.5" r="2.6" fill="#f38e38"/></svg>
+      <span>ikev企微客户标签助手</span>
+    </a>
+    <ul>
+      <li><a href="#pain">解决什么</a></li>
+      <li><a href="#how">怎么用</a></li>
+      <li><a href="#can">能做什么</a></li>
+      <li><a href="#install">安装</a></li>
+      <li><a href="https://github.com/ikevss/ikev-wecom-tags" target="_blank" rel="noopener" class="gh">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.35c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.22.82 1.22.82.72 1.22 1.87.87 2.33.67.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.87 3.76-3.66 3.96.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+        GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow"><i></i>Claude Code 插件 · 开源 MIT</div>
+      <h1>把企业微信里的<br>老客户，理出秩序。</h1>
+      <p class="lead">在对话里盘点企微里的存量客户，给 2–3 套分类方案让你拍板，然后在网页上确认，批量打标签、改备注、回读核对，不满意一键撤销。只走企业微信官方接口，客户数据留在自己电脑。</p>
+      <div class="cmd">
+        <code id="cmd1">/plugin install wecom-crm --marketplace ikevss/ikev-wecom-tags</code>
+        <button type="button" data-copy="cmd1">复制</button>
+      </div>
+      <span id="copy-status" class="sr-only" role="status" aria-live="polite"></span>
+      <ul class="meta">
+        <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>只走官方接口</li>
+        <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>不托管账号</li>
+        <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>数据留在本机</li>
+      </ul>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="demoCanvas" role="img" aria-label="产品演示动画：企业微信客户名单上的标签和备注被批量整理，先试跑再全部执行，改错可以一键撤销"></canvas>
+      <div class="stage-bar">
+        <span class="stage-tag">示意演示</span>
+        <div class="stage-ctl">
+          <button type="button" class="stage-btn" id="demoPause" aria-label="暂停演示" aria-pressed="false">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="1" fill="currentColor"/><rect x="9.4" y="3" width="2.6" height="10" rx="1" fill="currentColor"/></svg>
+          </button>
+          <button type="button" class="stage-btn" id="demoMusic" aria-label="开启配乐" aria-pressed="false">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 11.2V4.6l6-1.4v6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.4" cy="11.4" r="1.7" fill="currentColor"/><circle cx="10.4" cy="10" r="1.7" fill="currentColor"/></svg>
+            <span>配乐</span>
+          </button>
+        </div>
+      </div>
+      <p class="stage-cap" id="demoCap">企业微信里加了几千位老客户，标签和备注却一片空白。</p>
+    </div>
+  </div>
+</section>
+
+<section id="pain">
+  <div class="wrap">
+    <p class="kicker">为什么需要它</p>
+    <h2>加了几千个好友，却等于没有整理</h2>
+    <p class="sect-lead">老客户名单的乱，通常就这三种。手工一个个翻，翻到一半就放弃了。</p>
+    <div class="pains">
+      <div class="pain">
+        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 5h14M3 10h9M3 15h5"/></svg></div>
+        <h3>没标签，分不清谁是谁</h3>
+        <p>客户大多是微信好友，企微里拿不到公司和职位；一大半人一个企业标签都没有。</p>
+      </div>
+      <div class="pain">
+        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4h12v9H9l-4 3v-3H4z"/></svg></div>
+        <h3>备注就是昵称</h3>
+        <p>点开备注和昵称一字不差，看着眼熟，想不起是谁、哪家的、怎么认识的。</p>
+      </div>
+      <div class="pain">
+        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg></div>
+        <h3>现成的信息没被用起来</h3>
+        <p>「怎么加进来的」这类字段其实是齐的，足够分出好几类，只是没人动手。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <p class="kicker">怎么用</p>
+    <h2>四步，全程你说了算</h2>
+    <p class="sect-lead">判断和追问在对话里完成；填凭证、点确认这些关键动作在你自己电脑的网页上完成。</p>
+    <div class="steps">
+      <div class="step">
+        <div class="n">01</div>
+        <h3>连接</h3>
+        <p>在本机网页里填企业 ID 和自建应用的 Secret，凭证只存在这台电脑。附 10 张后台截图，一步步照着点。</p>
+      </div>
+      <div class="step">
+        <div class="n">02</div>
+        <h3>盘点</h3>
+        <p>读回客户、标签、客户群和来源，先看一眼全貌：多少人、标签覆盖率多少、哪些字段能用。</p>
+      </div>
+      <div class="step">
+        <div class="n">03</div>
+        <h3>问诊定方案</h3>
+        <p>AI 先问几个业务问题，不猜；再给 2–3 套分类分法，讲清各自后果，由你拍板。</p>
+      </div>
+      <div class="step">
+        <div class="n">04</div>
+        <h3>确认执行</h3>
+        <p>在网页点确认，先试跑 10 条；确认无误再全量执行。做完回读核对，结果可一键撤销。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="can">
+  <div class="wrap">
+    <p class="kicker">能做什么</p>
+    <h2>六个技能，覆盖整理老客户的每一步</h2>
+    <p class="sect-lead">不用敲命令，说一句「帮我整理企微客户」就会进入整理流程。</p>
+    <div class="feats">
+      <div class="feat">
+        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 12l4-4M6 8l-2 2a3 3 0 0 0 4 4l2-2M14 12l2-2a3 3 0 0 0-4-4l-2 2"/></svg></div>
+        <div><h3>连接与诊断 <code>connect</code></h3><p>检测企业 ID、Secret、可信 IP 和接口权限，哪里不通就说哪里，按错误码解释。</p></div>
+      </div>
+      <div class="feat">
+        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h7"/></svg></div>
+        <div><h3>客户整理 <code>organize</code></h3><p>盘点、问诊、定分类、生成方案、试跑、全量执行、回读核对、撤销，一条链路走完。</p></div>
+      </div>
+      <div class="feat">
+        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10l5 5 9-10"/></svg></div>
+        <div><h3>标签与备注 <code>tags</code></h3><p>建标签组和标签、给客户打标签、批量改备注，每一步先出清单、后动手。</p></div>
+      </div>
+      <div class="feat">
+        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="8" r="2.5"/><circle cx="14" cy="8" r="2.5"/><path d="M2.5 16c.5-2.5 2.3-3.5 4.5-3.5S11 13.5 11.5 16M11.5 15.5c.4-2 2-3 4-3 1.3 0 2 .5 2 .5"/></svg></div>
+        <div><h3>客户群与交接 <code>groups</code></h3><p>客户群、群成员、离职未分配的客户和继承情况，先查清再决定转给谁。</p></div>
+      </div>
+      <div class="feat">
+        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l14-5-4 13-3-5-7-3z"/></svg></div>
+        <div><h3>群发与朋友圈 <code>reach</code></h3><p>按标签发群发任务、发朋友圈，回读发送结果；涉及发送的一律走确认单。</p></div>
+      </div>
+      <div class="feat">
+        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 16V9M10 16V4M16 16v-5"/></svg></div>
+        <div><h3>数据与活码 <code>insights</code></h3><p>员工行为数据、渠道活码、员工姓名部门、应用信息，只读查询，随时问。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="guard">
+  <div class="wrap">
+    <p class="kicker">两条硬约束</p>
+    <h2>看不见的地方，替你拦两道</h2>
+    <p class="sect-lead">写进插件护栏和说明里的两条规则，防的是「AI 一顺手就做了」。</p>
+    <div class="guards">
+      <div class="guard">
+        <h3><i></i>手机号不进对话</h3>
+        <p>带手机号的文件（<code>contacts.csv</code>、审核清单）不许 AI 直接读出来；手机号留在本机文件里，用来核对身份和匹配名单，不会出现在网页、日志和对话里。</p>
+      </div>
+      <div class="guard">
+        <h3><i></i>写操作由你点确认</h3>
+        <p>建标签、打标签、改备注、撤销、确认单执行，只能由你在本机网页上亲手点。AI 可以准备方案，但不能替你发起写入。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="install">
+      <div>
+        <p class="kicker">安装</p>
+        <h2>一行装上，开箱就用</h2>
+        <p>需要 Claude Code，以及 Python 3.10 或以上。数据默认放在当前文件夹的 <code>数据/</code> 里。</p>
+        <div class="cmd">
+          <code id="cmd2">/plugin install wecom-crm --marketplace ikevss/ikev-wecom-tags</code>
+          <button type="button" data-copy="cmd2">复制</button>
+        </div>
+      </div>
+      <ol>
+        <li>装好后在 Claude Code 里说：<b>帮我整理企微客户</b></li>
+        <li>按引导到本机网页填企业 ID 和 Secret，点「开始盘点」</li>
+        <li>跟 AI 聊几个业务问题，拍板一套分类方案</li>
+        <li>在网页上确认：先试跑 10 条，再全量执行</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <p class="kicker">常见问题</p>
+    <h2>动手之前，你可能想知道</h2>
+    <div class="faq">
+      <details>
+        <summary>我的客户数据会离开电脑吗？</summary>
+        <p>不会上传到任何第三方服务器。插件只调用企业微信官方接口，读到的东西写在你本机的 <code>数据/</code> 文件夹里；凭证也只存在这台电脑。</p>
+      </details>
+      <details>
+        <summary>会不会把客户标签改乱、备注改错？</summary>
+        <p>写操作全部要你在网页上点确认；先试跑 10 条给你看，确认无误才全量执行；执行完回读核对，结果页有一键撤销。</p>
+      </details>
+      <details>
+        <summary>有什么前提门槛？</summary>
+        <p>需要一个企业微信自建应用，并满足企业微信的「企业可信 IP」要求——这是官方接口的硬门槛，插件刚装好时会带你一步步检查和配置。</p>
+      </details>
+      <details>
+        <summary>现在哪些功能已经验证过？</summary>
+        <p>整理链路（建标签、打标签、改备注、撤销）和 11 项只读能力已跑通，自动验收 153 项。另外 6 项接口已按官方文档核对参数，但真实企业里还没实际调过，第一次用若报错会如实告知。</p>
+      </details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="fb">
+      <svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="3" width="16" height="5" rx="2.5" fill="#222326"/><rect x="1" y="9" width="11" height="5" rx="2.5" fill="#222326"/><rect x="1" y="15" width="13" height="5" rx="2.5" fill="#222326"/><circle cx="18" cy="17.5" r="2.6" fill="#f38e38"/></svg>
+      ikev企微客户标签助手
+    </div>
+    <div>把企业微信里的老客户，理出秩序 · MIT 许可 · 2026</div>
+    <div><a href="https://github.com/ikevss/ikev-wecom-tags" target="_blank" rel="noopener">GitHub 仓库</a> · <a href="https://github.com/ikevss/ikev-wecom-tags/issues" target="_blank" rel="noopener">反馈问题</a></div>
+  </div>
+</footer>
+
+<script>
+/* 复制安装命令 */
+document.querySelectorAll('[data-copy]').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var el=document.getElementById(btn.getAttribute('data-copy'));
+    var t=el.textContent;
+    var done=function(){btn.textContent='已复制';var s=document.getElementById('copy-status');if(s)s.textContent='已复制安装命令';setTimeout(function(){btn.textContent='复制';if(s)s.textContent=''},1600)};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,function(){fallback(t,done)})}
+    else fallback(t,done);
+  });
+});
+function fallback(t,cb){
+  var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');cb()}catch(e){}
+  document.body.removeChild(ta);
+}
+
+/* ---------- 首屏演示动画（Canvas） + 代码生成配乐（Web Audio） ---------- */
+(function(){
+  var cv=document.getElementById('demoCanvas');
+  if(!cv||!cv.getContext) return;
+  var ctx=cv.getContext('2d');
+  var VW=420, VH=370, TOTAL=23.6, OFFSET=0;
+  var RM=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var SANS='"PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+  var NUM='Georgia,"Times New Roman",serif';
+  var C={ink:'#0f172a',fg:'#1e3a5f',muted:'#566b84',soft:'#eaf2fe',line:'#d7e5f6',chip:'#e8f0fd',chipTx:'#3b5b8c',accent:'#2563eb',accentInk:'#1d4ed8',ok:'#15803d',okBg:'#dcfce7',warn:'#b45309',warnBg:'#fef3c7',paper:'#ffffff',bg:'#f6faff'};
+
+  function rr(x,y,w,h,r){r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+  function card(x,y,w,h,r,fill,stroke){rr(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()}}
+  function txt(s,x,y,size,weight,color,align,font){ctx.font=(weight||400)+' '+size+'px '+(font||SANS);ctx.fillStyle=color||C.ink;ctx.textAlign=align||'left';ctx.textBaseline='middle';ctx.fillText(s,x,y);}
+  function tw(s,size,weight,font){ctx.font=(weight||400)+' '+size+'px '+(font||SANS);return ctx.measureText(s).width;}
+  function clamp(v,a,b){return v<a?a:v>b?b:v}
+  function lerp(a,b,t){return a+(b-a)*t}
+  function easeOut(t){t=clamp(t,0,1);return 1-Math.pow(1-t,3)}
+  function easeInOut(t){t=clamp(t,0,1);return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
+  function seg(t,a,b){return clamp((t-a)/(b-a),0,1)}
+  function withA(a,fn){if(a<=0.001)return;ctx.save();ctx.globalAlpha=ctx.globalAlpha*a;fn();ctx.restore()}
+
+  /* 示意数据（不是真实客户） */
+  var ROWS=[
+    {name:'阿杰',remark:'华腾科技 · 采购',tags:['官网','已签约'],kind:'ok'},
+    {name:'小雪',remark:'瑞德投资 · 合伙人',tags:['转介绍','重点跟进'],kind:'warn'},
+    {name:'老陈',remark:'恒通贸易 · 总经理',tags:['展会','待跟进'],kind:''},
+    {name:'Kevin',remark:'蓝海实业 · 销售经理',tags:['公众号','已签约'],kind:'ok'},
+    {name:'周周',remark:'云岭物流 · 运营',tags:['转介绍','重点跟进'],kind:'warn'}
+  ];
+  var AV=['#dbeafe','#e0eaff','#e3edff','#d9e6fb','#e6efff'];
+  var GROUPS=[
+    {t:'来源',tags:['官网','转介绍','展会','公众号']},
+    {t:'意向',tags:['已签约','重点跟进','待跟进']},
+    {t:'地区',tags:['华东','华南','华北']}
+  ];
+  /* 预先算好标签面板的换行位置 */
+  (function(){
+    ctx.font='500 10px '+SANS;
+    var gy=62;
+    GROUPS.forEach(function(g){
+      g.y=gy; var x=252, y=gy+10; g.items=[];
+      g.tags.forEach(function(tg){
+        var w=Math.ceil(ctx.measureText(tg).width)+16;
+        if(x+w>396){x=252;y+=26}
+        g.items.push({t:tg,x:x,w:w,y:y}); x+=w+6;
+      });
+      gy=y+16+24;
+    });
+  })();
+
+  function chip(text,x,y,size,bg,fg,alignRight){
+    ctx.font='500 '+size+'px '+SANS;
+    var w=Math.ceil(ctx.measureText(text).width)+16, h=size+10, x0=alignRight?x-w:x;
+    rr(x0,y-h/2,w,h,h/2); ctx.fillStyle=bg; ctx.fill();
+    txt(text,x0+w/2,y+0.5,size,500,fg,'center');
+    return w;
+  }
+  function avatar(cx,cy,r,i,size){
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=AV[i%AV.length];ctx.fill();
+    txt(ROWS[i].name.slice(0,1),cx,cy+0.5,size,600,'#3b5b8c','center');
+  }
+  function drawCursor(x,y,clickAge){
+    ctx.save(); ctx.translate(x,y);
+    if(clickAge>=0&&clickAge<0.45){
+      var p=clickAge/0.45;
+      ctx.beginPath(); ctx.arc(0,0,6+15*easeOut(p),0,Math.PI*2);
+      ctx.strokeStyle='rgba(37,99,235,'+(0.4*(1-p))+')'; ctx.lineWidth=1.5; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,13); ctx.lineTo(3.6,9.8); ctx.lineTo(6.4,15.5); ctx.lineTo(9,14.2); ctx.lineTo(6.2,8.7); ctx.lineTo(11,8.5); ctx.closePath();
+    ctx.fillStyle='#0f172a'; ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.4; ctx.lineJoin='round'; ctx.stroke();
+    ctx.restore();
+  }
+  function cursorAt(kf,t,clicks){
+    if(t<kf[0].t||t>kf[kf.length-1].t) return;
+    for(var i=0;i<kf.length-1;i++){
+      var a=kf[i],b=kf[i+1];
+      if(t>=a.t&&t<=b.t){
+        var p=easeInOut((t-a.t)/(b.t-a.t||1));
+        var x=lerp(a.x,b.x,p),y=lerp(a.y,b.y,p),al=lerp(a.a,b.a,p);
+        if(al<=0.01) return;
+        var age=-1;
+        if(clicks){for(var k=0;k<clicks.length;k++){var ca=t-clicks[k];if(ca>=0&&ca<0.45)age=ca}}
+        ctx.save(); ctx.globalAlpha=ctx.globalAlpha*al; drawCursor(x,y,age); ctx.restore();
+        return;
+      }
+    }
+  }
+
+  /* 第 1 段：一张没整理过的客户名单 */
+  function phase1(t){
+    card(10,8,400,354,14,'#fff',C.line);
+    withA(easeOut(seg(t,0.05,0.5)),function(){
+      txt('客户',24,29,14,600,C.ink);
+      var sw=easeOut(seg(t,3.0,3.5));
+      withA(1-sw,function(){txt('刚加的好友 · 未整理',396,29,10.5,400,C.muted,'right')});
+      withA(sw,function(){chip('1,086 人还没有标签',396,29,10,C.warnBg,C.warn,true)});
+    });
+    for(var i=0;i<ROWS.length;i++){
+      var rp=easeOut(seg(t,0.25+i*0.11,0.85+i*0.11));
+      if(rp<=0) continue;
+      var y=52+i*58;
+      (function(i,y,rp){
+        withA(rp,function(){
+          ctx.save(); ctx.translate(0,(1-rp)*8);
+          card(20,y,380,52,10,'#fff',C.line);
+          avatar(46,y+26,14,i,12);
+          txt(ROWS[i].name,70,y+17,13.5,600,C.ink);
+          txt('备注：就是昵称',70,y+36,10.5,400,C.muted);
+          chip('无标签',386,y+26,10,C.chip,C.chipTx,true);
+          ctx.restore();
+        });
+      })(i,y,rp);
+    }
+  }
+
+  /* 第 2 段：左边勾选客户，右边标签分组 */
+  var SEL=[0,2,3], CLICK2=[6.5,7.1,7.7];
+  var CUR2=[{t:5.75,x:190,y:320,a:0},{t:5.95,x:190,y:320,a:1},{t:6.38,x:33,y:77,a:1},{t:6.5,x:33,y:77,a:1},{t:6.98,x:33,y:181,a:1},{t:7.1,x:33,y:181,a:1},{t:7.58,x:33,y:233,a:1},{t:7.7,x:33,y:233,a:1},{t:8.35,x:140,y:320,a:0}];
+  function phase2(t){
+    card(10,8,222,354,14,'#fff',C.line);
+    withA(easeOut(seg(t,5.7,6.1)),function(){
+      txt('客户',24,29,13,600,C.ink);
+      var n=0; CLICK2.forEach(function(c){if(t>=c)n++});
+      chip(n?('已选 '+n+' 位'):'逐个勾选',220,29,10,n?C.accent:C.chip,n?'#fff':C.chipTx,true);
+    });
+    for(var i=0;i<ROWS.length;i++){
+      var y=54+i*52;
+      var ci=SEL.indexOf(i);
+      var on=ci>=0&&t>=CLICK2[ci];
+      var pop=ci>=0?easeOut(seg(t,CLICK2[ci],CLICK2[ci]+0.28)):0;
+      (function(i,y,on,pop){
+        card(16,y,210,46,9,on?'#f6faff':'#fff',on?'#bfd6f3':C.line);
+        var bx=26,by=y+16,s=14,cx=bx+s/2,cy=by+s/2;
+        ctx.save(); ctx.translate(cx,cy);
+        if(on) ctx.scale(1+0.14*Math.sin(Math.PI*pop),1+0.14*Math.sin(Math.PI*pop));
+        rr(-s/2,-s/2,s,s,4); ctx.fillStyle=on?C.accent:'#fff'; ctx.fill(); ctx.strokeStyle=on?C.accent:'#c7d8ee'; ctx.lineWidth=1; ctx.stroke();
+        if(on){
+          ctx.beginPath(); ctx.moveTo(-3.4,0.2); ctx.lineTo(-1,2.6); ctx.lineTo(3.6,-2.6);
+          ctx.strokeStyle='#fff'; ctx.lineWidth=1.8; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke();
+        }
+        ctx.restore();
+        avatar(54,y+23,11,i,10.5);
+        txt(ROWS[i].name,72,y+23,12.5,600,C.ink);
+      })(i,y,on,pop);
+    }
+    var rpIn=easeOut(seg(t,5.6,6.2));
+    withA(easeOut(seg(t,5.75,6.2)),function(){
+      ctx.save(); ctx.translate((1-rpIn)*12,0);
+      card(238,8,172,354,14,'#fff',C.line);
+      txt('标签分组',252,29,13,600,C.ink);
+      txt('按你拍板的分法',395,29,10,400,C.muted,'right');
+      var idx=0;
+      GROUPS.forEach(function(g){
+        txt(g.t,252,g.y,10.5,500,C.muted);
+        g.items.forEach(function(it){
+          var p=easeOut(seg(t,6.05+idx*0.07,6.4+idx*0.07));
+          if(p>0){
+            ctx.save(); ctx.translate(it.x+it.w/2,it.y+10); ctx.scale(0.94+0.06*p,0.94+0.06*p); ctx.globalAlpha*=p;
+            rr(-it.w/2,-10,it.w,20,10); ctx.fillStyle=C.chip; ctx.fill();
+            txt(it.t,0,0.5,10,500,C.fg,'center');
+            ctx.restore();
+          }
+          idx++;
+        });
+      });
+      ctx.restore();
+    });
+    cursorAt(CUR2,t,CLICK2);
+  }
+
+  /* 第 3 段：一行一行打标签、写备注 */
+  function drawChipPop(label,xRight,cy,size,bg,fg,p){
+    ctx.font='500 '+size+'px '+SANS;
+    var w=Math.ceil(ctx.measureText(label).width)+16,h=size+10,cx=xRight-w/2;
+    ctx.save(); ctx.globalAlpha*=p; ctx.translate(cx,cy-(1-p)*6); ctx.scale(0.9+0.1*p,0.9+0.1*p);
+    rr(-w/2,-h/2,w,h,h/2); ctx.fillStyle=bg; ctx.fill();
+    txt(label,0,0.5,size,500,fg,'center');
+    ctx.restore();
+  }
+  function phase3(t){
+    card(10,8,400,354,14,'#fff',C.line);
+    var n=Math.round(easeInOut(seg(t,11.7,16.9))*1248);
+    var done=t>=17.0;
+    txt('客户',24,29,14,600,C.ink);
+    chip(done?'整理完成':'整理中',74,29,10,done?C.okBg:C.soft,done?C.ok:C.accentInk,false);
+    txt('已整理 '+n.toLocaleString('zh-CN')+' / 1,248',396,29,10.5,400,C.muted,'right');
+    for(var i=0;i<ROWS.length;i++){
+      var y=52+i*58;
+      var si=11.85+i*0.98;
+      var p=seg(t,si,si+0.85);
+      var hl=Math.sin(Math.PI*clamp(p,0,1));
+      (function(i,y,p,hl){
+        card(20,y,380,52,10,'#fff',C.line);
+        if(hl>0.01){
+          rr(20,y,380,52,10); ctx.fillStyle='rgba(37,99,235,'+(0.045*hl)+')'; ctx.fill();
+          rr(20.5,y+0.5,379,51,10); ctx.strokeStyle='rgba(37,99,235,'+(0.45*hl)+')'; ctx.lineWidth=1; ctx.stroke();
+        }
+        avatar(46,y+26,14,i,12);
+        txt(ROWS[i].name,70,y+17,13.5,600,C.ink);
+        var oldA=1-seg(p,0.05,0.22);
+        withA(oldA,function(){txt('备注：就是昵称',70,y+36,10.5,400,C.muted)});
+        var full='备注：'+ROWS[i].remark;
+        var tp=seg(p,0.2,0.72);
+        if(tp>0){
+          var chars=Math.max(1,Math.round(tp*full.length));
+          var typed=full.slice(0,chars);
+          txt(typed,70,y+36,10.5,400,C.fg);
+          if(tp<1){var twd=tw(typed,10.5,400);ctx.fillStyle=C.ink;ctx.fillRect(70+twd+1,y+30,1.2,12)}
+        }
+        var t1=easeOut(seg(p,0.34,0.58)), t2=easeOut(seg(p,0.5,0.74));
+        var kbg=ROWS[i].kind==='ok'?C.okBg:ROWS[i].kind==='warn'?C.warnBg:C.chip;
+        var kfg=ROWS[i].kind==='ok'?C.ok:ROWS[i].kind==='warn'?C.warn:C.chipTx;
+        var rx=386;
+        if(t2>0){ ctx.font='500 10px '+SANS; var w2=Math.ceil(ctx.measureText(ROWS[i].tags[1]).width)+16; drawChipPop(ROWS[i].tags[1],rx,y+26,10,kbg,kfg,t2); rx-=w2+6; }
+        if(t1>0){ drawChipPop(ROWS[i].tags[0],rx,y+26,10,C.chip,C.chipTx,t1); }
+      })(i,y,p,hl);
+    }
+  }
+
+  /* 第 4 段：整理完成卡 + 一键撤销 */
+  var CUR4=[{t:19.7,x:240,y:306,a:0},{t:19.95,x:240,y:306,a:1},{t:20.4,x:127,y:271,a:1},{t:20.45,x:127,y:271,a:1},{t:20.95,x:127,y:271,a:0}], CLICK4=[20.45];
+  function phase4(t){
+    var da=easeInOut(seg(t,17.6,18.2));
+    if(da>0){ ctx.fillStyle='rgba(246,250,255,'+(0.72*da)+')'; ctx.fillRect(0,0,VW,VH); }
+    var pop=easeOut(seg(t,18.05,18.65));
+    if(pop>0){
+      var w=284,h=134,x=68,y=160+(1-pop)*18;
+      ctx.save(); ctx.globalAlpha*=pop;
+      ctx.save(); ctx.shadowColor='rgba(15,23,42,.12)'; ctx.shadowBlur=26; ctx.shadowOffsetY=10; ctx.shadowOffsetX=0;
+      card(x,y,w,h,16,'#fff','#dbe7f7'); ctx.restore();
+      txt('整理完成',x+20,y+24,10.5,500,C.muted);
+      var nn=Math.round(easeOut(seg(t,18.15,19.15))*1248).toLocaleString('zh-CN');
+      txt(nn,x+20,y+56,34,600,C.ink,'left',NUM);
+      var nw=tw(nn,34,600,NUM);
+      txt('位客户已分好类',x+20+nw+8,y+62,12,400,C.fg);
+      txt('用时 3 分钟 · 每一条都回读核对过',x+20,y+86,10.5,400,C.muted);
+      if(t<20.45){
+        rr(x+20,y+98,78,26,13); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle='#bfd6f3'; ctx.lineWidth=1; ctx.stroke();
+        txt('一键撤销',x+59,y+111.5,11,500,C.accentInk,'center');
+      }else{
+        rr(x+20,y+98,92,26,13); ctx.fillStyle=C.okBg; ctx.fill();
+        ctx.save(); ctx.translate(x+36,y+111); ctx.strokeStyle=C.ok; ctx.lineWidth=1.7; ctx.lineCap='round'; ctx.lineJoin='round';
+        ctx.beginPath(); ctx.moveTo(-3.5,0.2); ctx.lineTo(-1,2.6); ctx.lineTo(3.8,-2.8); ctx.stroke(); ctx.restore();
+        txt('已恢复原样',x+46,y+111.5,11,500,C.ok);
+      }
+      ctx.restore();
+    }
+    cursorAt(CUR4,t,CLICK4);
+  }
+
+  function draw(t){
+    ctx.setTransform(scale,0,0,scale,0,0);
+    ctx.clearRect(0,0,VW,VH);
+    ctx.fillStyle=C.bg; ctx.fillRect(0,0,VW,VH);
+    var a1=1-easeInOut(seg(t,5.3,5.9));
+    var a2=easeInOut(seg(t,5.4,5.95))*(1-easeInOut(seg(t,10.8,11.35)));
+    var a3=easeInOut(seg(t,10.85,11.45));
+    if(t<6.1) withA(a1,function(){phase1(t)});
+    if(t>=5.3&&t<11.5) withA(a2,function(){phase2(t)});
+    if(t>=10.8) withA(a3,function(){phase3(t)});
+    if(t>=17.4) withA(1,function(){phase4(t)});
+    var intro=easeOut(seg(t,0,0.6)), outro=1-easeInOut(seg(t,TOTAL-0.8,TOTAL));
+    var cover=1-Math.min(intro,outro);
+    if(cover>0.001){ ctx.fillStyle=C.bg; ctx.globalAlpha=cover; ctx.fillRect(0,0,VW,VH); ctx.globalAlpha=1; }
+  }
+
+  /* 适配尺寸与高清屏 */
+  var scale=1;
+  function resize(){
+    var w=cv.clientWidth||360;
+    var dpr=Math.min(window.devicePixelRatio||1,2);
+    var h=Math.round(w*VH/VW);
+    cv.style.height=h+'px';
+    cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr);
+    scale=(w*dpr)/VW;
+    if(RM) draw(17.0); else draw(clock);
+  }
+
+  var cap=document.getElementById('demoCap');
+  var CAPS=['企业微信里加了几千位老客户，标签和备注却一片空白。','AI 先帮你盘清楚，再和你商量一套分法，你拍板。','你点确认才动手：先试 10 条，满意再全部执行。','改错了？一键撤销，恢复原样。'];
+  var capIdx=-1, capTimer=null;
+  function updateCap(t){
+    var idx=t<5.2?0:t<10.4?1:t<17.2?2:3;
+    if(idx===capIdx) return; capIdx=idx;
+    if(RM||!cap) { if(cap) cap.textContent=CAPS[idx]; return; }
+    cap.classList.add('swap');
+    clearTimeout(capTimer);
+    capTimer=setTimeout(function(){cap.textContent=CAPS[idx];cap.classList.remove('swap')},220);
+  }
+
+  var btnPause=document.getElementById('demoPause');
+  var btnMusic=document.getElementById('demoMusic');
+  var clock=OFFSET%TOTAL, last=performance.now(), paused=false;
+  var inView=true, hidden=false, raf=null;
+
+  function loop(now){
+    var dt=Math.min(0.05,(now-last)/1000); last=now;
+    if(!paused&&inView&&!hidden){
+      clock=(clock+dt)%TOTAL;
+      draw(clock);
+      updateCap(clock);
+    }
+    raf=requestAnimationFrame(loop);
+  }
+
+  var ICON_PAUSE='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="1" fill="currentColor"/><rect x="9.4" y="3" width="2.6" height="10" rx="1" fill="currentColor"/></svg>';
+  var ICON_PLAY='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 3.2v9.6c0 .6.7 1 1.2.6l7-4.8c.5-.3.5-1 0-1.3l-7-4.7C5.7 2.2 5 2.6 5 3.2z" fill="currentColor"/></svg>';
+  function setPauseUI(p){
+    btnPause.setAttribute('aria-pressed',p?'true':'false');
+    btnPause.setAttribute('aria-label',p?'继续播放':'暂停演示');
+    btnPause.innerHTML=p?ICON_PLAY:ICON_PAUSE;
+  }
+  btnPause.addEventListener('click',function(){paused=!paused;last=performance.now();setPauseUI(paused)});
+
+  /* 代码生成配乐：纯音，无歌词。柔和长音铺底 + 轻拨音，点「配乐」才响（浏览器不允许自动出声） */
+  var AC=null, master=null, musicTimer=null, musicOn=false;
+  function musicStart(){
+    var Ctor=window.AudioContext||window.webkitAudioContext;
+    if(!Ctor) return false;
+    AC=new Ctor();
+    if(AC.state==='suspended'&&AC.resume) AC.resume();
+    var ac=AC;
+    master=ac.createGain(); master.gain.value=0; master.connect(ac.destination);
+    master.gain.linearRampToValueAtTime(0.18, ac.currentTime+2.0);
+    var bus=ac.createGain(); bus.connect(master);
+    var delay=ac.createDelay(1.2); delay.delayTime.value=0.46;
+    var fb=ac.createGain(); fb.gain.value=0.3;
+    var wet=ac.createGain(); wet.gain.value=0.22;
+    bus.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(master);
+    var chords=[[130.81,196.00,246.94,329.63],[110.00,164.81,196.00,246.94],[87.31,174.61,220.00,261.63],[98.00,146.83,196.00,246.94]];
+    var barLen=6.4, pat=[0,2,1,3,-1,2,0,1];
+    var nextAt=ac.currentTime+0.15, idx=0;
+    function pad(freqs,t0){
+      freqs.forEach(function(f){
+        var g=ac.createGain();
+        g.gain.setValueAtTime(0,t0);
+        g.gain.linearRampToValueAtTime(0.05,t0+2.0);
+        g.gain.setValueAtTime(0.05,t0+barLen-2.0);
+        g.gain.linearRampToValueAtTime(0,t0+barLen+0.6);
+        var flt=ac.createBiquadFilter(); flt.type='lowpass'; flt.frequency.value=850; flt.Q.value=0.4;
+        var o1=ac.createOscillator(); o1.type='sine'; o1.frequency.value=f;
+        var o2=ac.createOscillator(); o2.type='triangle'; o2.frequency.value=f*1.004;
+        var g2=ac.createGain(); g2.gain.value=0.22;
+        o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(flt); flt.connect(bus);
+        o1.start(t0); o2.start(t0); o1.stop(t0+barLen+1); o2.stop(t0+barLen+1);
+      });
+    }
+    function pluck(freq,t0,vol){
+      var g=ac.createGain();
+      g.gain.setValueAtTime(0,t0);
+      g.gain.linearRampToValueAtTime(vol,t0+0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001,t0+2.4);
+      var o=ac.createOscillator(); o.type='sine'; o.frequency.value=freq;
+      o.connect(g); g.connect(bus); o.start(t0); o.stop(t0+2.5);
+    }
+    function tick(){
+      if(!AC||!musicOn) return;
+      var now=AC.currentTime;
+      while(nextAt<now+0.9){
+        var ch=chords[idx%chords.length];
+        pad(ch,nextAt);
+        for(var k=0;k<8;k++){var pi=pat[k];if(pi<0)continue;pluck(ch[pi]*2,nextAt+k*0.8,k%2?0.026:0.042)}
+        idx++; nextAt+=barLen;
+      }
+    }
+    musicOn=true;
+    tick();
+    musicTimer=setInterval(tick,200);
+    return true;
+  }
+  function musicStop(){
+    musicOn=false;
+    if(musicTimer){clearInterval(musicTimer);musicTimer=null}
+    var ac=AC,m=master; AC=null; master=null;
+    if(!ac) return;
+    try{m.gain.cancelScheduledValues(ac.currentTime);m.gain.setTargetAtTime(0,ac.currentTime,0.12)}catch(e){}
+    setTimeout(function(){try{ac.close()}catch(e){}},700);
+  }
+  function setMusicUI(on){
+    btnMusic.setAttribute('aria-pressed',on?'true':'false');
+    btnMusic.setAttribute('aria-label',on?'关闭配乐':'开启配乐');
+  }
+  btnMusic.addEventListener('click',function(){
+    if(musicOn){ musicStop(); setMusicUI(false); }
+    else { var ok=musicStart(); setMusicUI(ok); if(!ok) musicStop(); }
+  });
+
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(function(es){inView=es[0].isIntersecting},{threshold:0.05}).observe(cv);
+  }
+  document.addEventListener('visibilitychange',function(){hidden=document.hidden});
+  window.addEventListener('resize',resize);
+
+  if(RM){
+    if(cap) cap.textContent='先看清名单、商量好分法，你确认后才动手；改错可一键撤销。';
+    if(btnPause) btnPause.hidden=true;
+    resize();
+  }else{
+    resize();
+    last=performance.now();
+    raf=requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>
