@@ -1,0 +1,17 @@
+{
+  "name": "wecom-crm",
+  "displayName": "客序",
+  "version": "0.9.0",
+  "description": "在对话里整理企业微信客户：连接检测、盘点、分类方案、批量打标签和改备注、撤销。只走企业微信官方接口，数据留在本机。",
+  "author": {
+    "name": "客序 contributors"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/ikevss/kexu",
+  "repository": "https://github.com/ikevss/kexu",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": ["企业微信", "客户", "标签", "备注", "私域", "外部联系人"],
+  "network": {
+    "hosts": ["qyapi.weixin.qq.com", "myip.ipip.net", "ip.3322.net", "ddns.oray.com"]
+  }
+}

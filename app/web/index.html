@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>客序</title>
+<style>
+:root{
+  --bg:#fff;--fg:#1f2937;--ink:#111;--muted:#787774;--faint:#a8a29e;
+  --line:#eaeaea;--soft:#f7f6f3;--soft2:#fbfbfa;
+  --ok:#346538;--ok-bg:#edf3ec;--bad:#9f2f2d;--bad-bg:#fdebec;
+  --warn:#956400;--warn-bg:#fbf3db;--info:#1f6c9f;--info-bg:#e1f3fe;
+  --sans:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  --num:Georgia,"Times New Roman",serif;
+  --mono:"SF Mono","Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}   /* 不加这条，.btn / .upsell 的 display 会盖掉 hidden 属性 */
+html,body{background:var(--bg);margin:0}
+body{font-family:var(--sans);color:var(--fg);line-height:1.6;font-size:15px;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+a{color:inherit}
+.lnk{cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
+.lnk:hover{text-decoration-color:var(--ink)}
+
+/* 顶栏 */
+.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:960px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:24px}
+.brand{font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.brand span{color:var(--muted);font-weight:400;margin-left:8px;font-size:13px}
+nav.steps{display:flex;gap:4px;margin-left:auto}
+.st{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:6px;font-size:13.5px;color:var(--muted);cursor:pointer;border:0;background:none}
+.st:hover{background:var(--soft)}
+.st.on{color:var(--ink);background:var(--soft)}
+.st i{width:18px;height:18px;border-radius:50%;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;font-family:var(--num)}
+.st.done i{background:var(--ink);border-color:var(--ink);color:#fff}
+.st.on i{border-color:var(--ink);color:var(--ink)}
+.st.done.on i{color:#fff}
+
+main{max-width:960px;margin:0 auto;padding:56px 24px 48px}
+.view{display:none;animation:in .5s cubic-bezier(.16,1,.3,1)}
+.view.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+h1{font-size:30px;line-height:1.25;letter-spacing:-.02em;margin:0 0 10px;font-weight:600;color:var(--ink)}
+.sub{color:var(--muted);margin:0 0 40px;max-width:640px}
+h3{font-size:13px;font-weight:500;color:var(--muted);margin:0 0 14px;letter-spacing:.02em}
+
+/* 卡片 */
+.card{border:1px solid var(--line);border-radius:10px;padding:28px;background:var(--bg);transition:box-shadow .2s}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:2fr 1fr}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:760px){.g2,.g3,.g4{grid-template-columns:1fr}.steps .st b{display:none}.brand span{display:none}}
+
+/* 表单 */
+.field{margin-bottom:20px}
+.field label{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:8px;font-weight:500}
+.field label a{color:var(--muted);font-weight:400;cursor:pointer;text-decoration:none;border-bottom:1px dashed var(--faint)}
+.inp{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:6px;background:var(--soft2);outline:none;font-family:var(--mono);font-size:14px;transition:border-color .15s,background .15s}
+.inp:focus{border-color:var(--ink);background:#fff}
+.hint{font-size:13px;color:var(--muted);margin-top:8px}
+.mono{font-family:var(--mono)}
+.ipbar{border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:22px;background:var(--soft2)}
+.ipbar .t{font-size:13px;color:var(--muted)}
+.ipbar .v{font-family:var(--mono);font-size:22px;letter-spacing:.01em;color:var(--ink);user-select:all}
+/* 折叠起来的内容：默认不显示，点开才看 */
+.more{margin-top:16px;font-size:14px}
+.more summary{cursor:pointer;color:var(--muted)}
+.more summary:hover{color:var(--ink)}
+.more .g-in{margin-top:14px}
+/* 表单收在「我已经有这两个值了」里，点开才出现 */
+.have{padding:0}
+.have summary{cursor:pointer;padding:20px 28px;font-weight:500;color:var(--ink);list-style:none}
+.have summary::-webkit-details-marker{display:none}
+.have summary::after{content:"+";float:right;color:var(--faint);font-weight:400}
+.have[open] summary{border-bottom:1px solid var(--line)}
+.have[open] summary::after{content:"−"}
+.have .ipbar,.have .field,.have .row,.have .ck-d{margin-left:28px;margin-right:28px}
+.have .ipbar{margin-top:22px}
+.have .inp{max-width:520px}
+.have .row{margin-bottom:22px}
+.have .ck-d{padding-bottom:24px}
+ol.steps{margin:6px 0 10px;padding-left:20px}
+.steps li{margin:9px 0}
+
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer;font-weight:500;transition:background .15s,transform .1s;text-decoration:none}
+.btn:hover{background:#333}
+.btn:active{transform:scale(.98)}
+.btn:disabled{background:#d6d3d1;border-color:#d6d3d1;cursor:not-allowed}
+.btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{background:var(--soft)}
+.btn.ghost:disabled{background:#fff;color:#c7c3c0;border-color:var(--line)}
+.btn.sm{padding:6px 12px;font-size:13px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+
+/* 路径 */
+.path{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13.5px}
+.path b{font-weight:500;background:#fff;border:1px solid var(--line);border-radius:4px;padding:1px 8px}
+.path s{text-decoration:none;color:var(--faint)}
+
+/* 检测项 */
+.checks{margin-top:8px}
+.ck{display:flex;gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+.ck:first-child{border-top:0}
+.dot{flex:0 0 8px;height:8px;border-radius:50%;margin-top:9px;background:var(--faint)}
+.dot.ok{background:#4f8a55}.dot.bad{background:#c2413b}.dot.ask{background:#d4a017}
+.dot.run{background:var(--ink);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.ck-t{font-weight:500}
+.ck-d{font-size:13.5px;color:var(--muted)}
+.fix{margin-top:12px;padding:16px 18px;border:1px solid var(--line);border-radius:8px;background:var(--soft2)}
+.fix ol{margin:8px 0 0;padding-left:20px}
+.fix li{margin:6px 0;font-size:14px}
+.ipbox{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:18px;padding:6px 6px 6px 14px;border:1px solid var(--line);border-radius:6px;background:#fff;margin:6px 0}
+
+/* 数字 */
+.kpi .n{font-family:var(--num);font-variant-numeric:lining-nums tabular-nums;font-size:40px;line-height:1.1;letter-spacing:-.02em;color:var(--ink)}
+.kpi .n small{font-size:18px;color:var(--muted);margin-left:4px}
+.kpi .l{font-size:13px;color:var(--muted);margin-top:6px}
+
+/* 条形 */
+.bars{display:flex;flex-direction:column;gap:10px}
+.bars.members{max-height:380px;overflow-y:auto;padding-right:6px}
+.bars.members .bar{grid-template-columns:minmax(90px,190px) 1fr 52px}
+.bar{display:grid;grid-template-columns:minmax(90px,150px) 1fr 52px;align-items:center;gap:12px;font-size:13.5px}
+.bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .tr{height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
+.bar .fl{height:100%;background:var(--ink);border-radius:3px;transform-origin:left;animation:grow .8s cubic-bezier(.16,1,.3,1) both}
+.bar .v{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums;color:var(--muted)}
+@keyframes grow{from{transform:scaleX(0)}}
+.bar input{margin:0 8px 0 0;accent-color:var(--ink)}
+.bar label{display:flex;align-items:center;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12.5px;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--fg)}
+.chip em{font-style:normal;color:var(--muted);margin-left:6px;font-family:var(--num)}
+.chip.y{background:var(--warn-bg);color:var(--warn)}
+.chip.r{background:var(--bad-bg);color:var(--bad)}
+.chip.g{background:var(--ok-bg);color:var(--ok)}
+
+/* 交给 AI */
+.handoff{border:1px solid var(--ink);border-radius:10px;padding:28px;display:flex;gap:28px;align-items:center;margin-top:16px}
+.handoff .q{flex:1}
+.say{display:flex;align-items:center;gap:10px;margin-top:12px;padding:12px 14px;background:var(--soft);border-radius:6px;font-size:15px}
+.say span{flex:1}
+.say.multi{align-items:flex-start}
+.say.multi span{white-space:pre-line;font-size:14px;line-height:1.7}
+@media(max-width:760px){.handoff{flex-direction:column;align-items:stretch}}
+
+/* 提示条 */
+.note{padding:14px 18px;border-radius:8px;font-size:14px;margin:16px 0}
+.note.y{background:var(--warn-bg);color:#6b4a00}
+.note.r{background:var(--bad-bg);color:#7a2422}
+.note.g{background:var(--ok-bg);color:#284d2b}
+
+/* 表格 */
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{font-weight:500;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.tbl-wrap{max-height:440px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.tbl-wrap th{position:sticky;top:0;background:#fff;z-index:1}
+.tbl-wrap td{white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+
+/* 进度 */
+.prog{margin-top:16px}
+.prog .tr{height:4px;background:var(--soft);border-radius:2px;overflow:hidden}
+.prog .fl{height:100%;background:var(--ink);transition:width .4s}
+.prog .tx{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:8px}
+.prog.ind .fl{width:30%!important;animation:slide 1.2s infinite ease-in-out}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+
+/* 行动步骤 */
+.act{display:flex;gap:20px;padding:22px 0;border-top:1px solid var(--line)}
+.act:first-of-type{border-top:0;padding-top:4px}
+.act .no{flex:0 0 28px;height:28px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--num);font-size:13px}
+.act.done .no{background:var(--ink);color:#fff;border-color:var(--ink)}
+.act .bd{flex:1}
+.act .tt{font-weight:500;margin-bottom:4px}
+
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(17,17,17,.28);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+.mask.on{display:flex}
+.dlg{background:#fff;border-radius:10px;padding:28px;max-width:440px;width:100%;animation:in .3s cubic-bezier(.16,1,.3,1)}
+.dlg h4{margin:0 0 10px;font-size:18px}
+.dlg p{margin:0 0 22px;color:var(--muted);font-size:14px}
+
+.empty{text-align:center;padding:72px 20px;border:1px dashed var(--line);border-radius:10px;color:var(--muted)}
+.empty .big{font-size:18px;color:var(--ink);margin-bottom:8px}
+
+.toast{position:fixed;left:50%;bottom:32px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:10px 18px;border-radius:6px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:30;max-width:80vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+.hero-n{font-family:var(--num);font-variant-numeric:lining-nums tabular-nums;font-size:88px;line-height:1;letter-spacing:-.03em;color:var(--ink)}
+canvas{max-width:100%;border:1px solid var(--line);border-radius:8px;display:block}
+.upsell{border:1px solid var(--line);border-radius:10px;padding:28px;background:var(--soft2);display:flex;gap:24px;align-items:center}
+.upsell .k{font-size:12px;color:var(--muted);letter-spacing:.05em}
+.upsell .t{font-size:18px;font-weight:600;margin:4px 0 6px;color:var(--ink)}
+.upsell p{margin:0;color:var(--muted);font-size:14px}
+@media(max-width:760px){.upsell{flex-direction:column;align-items:flex-start}}
+.muted{color:var(--muted)}
+.mt{margin-top:16px}.mt2{margin-top:32px}
+code{font-family:var(--mono);font-size:13px;background:var(--soft);padding:1px 5px;border-radius:4px}
+
+
+/* 第 0 关：可信 IP 的前置条件 */
+.gate-wait{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px 18px;border:1px solid var(--ink);border-radius:8px;margin:0 0 26px;font-size:14px}
+.gate-wait b{font-weight:500}
+#gate{border-color:var(--ink);scroll-margin-top:80px}
+.gate-k{font-size:12px;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+#gate h2{font-size:22px;line-height:1.4;margin:0 0 10px;font-weight:600;color:var(--ink);letter-spacing:-.01em}
+#gate .lead{color:var(--muted);margin:0;max-width:700px}
+
+.road{list-style:none;margin:32px 0 6px;padding:0;display:grid;grid-template-columns:repeat(5,1fr)}
+.road li{position:relative;padding:28px 14px 0 0}
+.road li::before{content:"";position:absolute;top:7px;left:16px;right:0;height:1px;background:var(--line)}
+.road li:last-child::before{display:none}
+.road i{position:absolute;top:0;left:0;width:15px;height:15px;border-radius:50%;border:1px solid var(--faint);background:#fff}
+.road b{display:block;font-weight:500;color:var(--ink);font-size:14px}
+.road span{display:block;font-size:13px;color:var(--muted)}
+.road em{display:block;font-style:normal;font-size:12px;color:var(--warn);margin-top:2px}
+.road .here i{background:var(--ink);border-color:var(--ink);animation:ring 1.8s infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(17,17,17,.35)}70%{box-shadow:0 0 0 9px rgba(17,17,17,0)}100%{box-shadow:0 0 0 0 rgba(17,17,17,0)}}
+.road .here b::after{content:"你在这里";margin-left:8px;font-size:11px;font-weight:400;color:var(--warn);border:1px solid #ecd9a0;background:var(--warn-bg);border-radius:999px;padding:1px 7px;vertical-align:1px}
+
+.ba{display:grid;grid-template-columns:1fr 48px 1fr;align-items:stretch;margin:28px 0 6px}
+.ba-col{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--soft2)}
+.ba-col.after{background:#fff;border-color:var(--ink)}
+.ba-h{font-size:12px;letter-spacing:.06em;color:var(--muted);margin-bottom:8px}
+.ba-col.after .ba-h{color:var(--ink)}
+.ba-row{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.ba-row:first-of-type{border-top:0}
+.ba-row .av{flex:0 0 30px;height:30px;border-radius:50%;background:#e7e5e4}
+.ba-col.after .av{background:var(--ink)}
+.ba-row .nm{font-size:14px;color:var(--ink);line-height:1.5}
+.ba-row .co{font-size:12.5px;color:var(--muted);line-height:1.5}
+.ba-row .none{font-size:12.5px;color:var(--faint);line-height:1.5}
+.ba-row .chips{margin-top:5px;gap:6px}
+.ba-row .chip{font-size:11.5px;padding:1px 8px}
+.ba-arrow{display:flex;align-items:center;justify-content:center;color:var(--faint)}
+.ba-cap{font-size:12px;color:var(--faint);margin-top:8px}
+
+.g-in{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 14px}
+.g-in label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.g-in .inp{padding:8px 10px;font-size:13.5px;font-family:var(--sans)}
+.tpl{white-space:pre-wrap;word-break:break-word;font-family:var(--sans);font-size:14px;line-height:1.75;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:16px 18px;max-height:320px;overflow:auto;margin:0 0 12px;color:var(--fg)}
+.tpl.subj{font-weight:500;max-height:none}
+@media(max-width:760px){
+  .road{grid-template-columns:1fr}
+  .road li{padding:0 0 20px 28px}
+  .road li::before{top:16px;bottom:0;left:7px;right:auto;width:1px;height:auto}
+  .ba{grid-template-columns:1fr}
+  .ba-arrow{transform:rotate(90deg);height:44px}
+  .g-in{grid-template-columns:1fr}
+}
+/* 三关预演：让人在投入之前就知道最坏情况 */
+.gates{border:1px solid var(--line);border-radius:10px;padding:20px 24px;margin-top:16px;background:var(--soft2)}
+.gates-h{font-size:13px;color:var(--muted);letter-spacing:.03em;margin-bottom:14px}
+.gates-l{list-style:none;margin:0;padding:0}
+.gates-l li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.gates-l li:first-child{border-top:0;padding-top:0}
+.gates-l li:last-child{padding-bottom:0}
+.gates-l .gn{flex:0 0 22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);font-family:var(--num)}
+.gates-l .gb{flex:1;min-width:0}
+.gates-l .gt{display:block;font-size:14.5px;color:var(--fg)}
+.gates-l .gd{display:block;font-size:12.5px;color:var(--muted);margin-top:1px}
+.gk{flex:0 0 auto;font-size:12px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.gk.easy{background:var(--ok-bg);color:var(--ok)}
+.gk.hard{background:var(--bad-bg);color:var(--bad)}
+.gates-f{font-size:13px;color:var(--muted);margin-top:14px;padding-top:12px;border-top:1px solid var(--line);line-height:1.7}
+
+/* 执行流水：一条条显示「哪位客户刚被改成什么样」。用户要的是看得见在变好，不是百分比 */
+.live{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.live-h{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--faint);letter-spacing:.04em;margin-bottom:4px}
+.live-l{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto}
+.live-l li{display:flex;gap:14px;align-items:baseline;padding:9px 0;border-bottom:1px solid #f4f3f1;font-size:13.5px;animation:livein .4s ease both}
+.live-l li:last-child{border-bottom:0}
+.live-l .w{flex:0 0 38%;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-l .a{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes livein{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+
+/* 省了多少：产品手里本来就有这个数 */
+#v-report .sub{margin-bottom:20px}
+.save{border:1px solid var(--line);border-radius:10px;padding:22px 26px;margin:0 0 22px;background:var(--soft2)}
+.save-k{font-size:12.5px;color:var(--faint);letter-spacing:.04em;margin-bottom:10px}
+.save-r{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.save-n{font-family:var(--num);font-size:40px;line-height:1;letter-spacing:-.02em;color:var(--ink)}
+.save-n.sm{font-size:26px;color:var(--fg)}
+.save-u{font-size:14px;color:var(--muted)}
+.save-vs{color:var(--faint);margin:0 5px;font-size:16px}
+.save-d{font-size:12.5px;color:var(--faint);margin-top:10px;line-height:1.7}
+
+@media(max-width:760px){
+  .gates-l li{align-items:flex-start}
+  .gk{margin-top:2px}
+  .save-n{font-size:32px}
+}
+
+/* 页脚：品牌 + GitHub 引导 */
+.pfoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px 20px;margin-top:60px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;line-height:1.4}
+.pf-brand{justify-self:start;display:inline-flex;align-items:center;gap:10px;min-width:0;color:var(--fg);text-decoration:none}
+.pf-mark{display:inline-flex;width:30px;height:30px;border-radius:8px;flex-shrink:0;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.pf-mark svg{width:30px;height:30px;display:block}
+.pf-words{display:grid;gap:3px;min-width:0}
+.pf-name{font-size:13.5px;font-weight:600;line-height:1;letter-spacing:-.01em;color:var(--ink)}
+.pf-brand:hover .pf-name{text-decoration:underline;text-underline-offset:3px}
+.pf-tag{font-size:12px;line-height:1.3;color:var(--muted)}
+.pf-star-wrap{position:relative;justify-self:center}
+.pf-star{display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--soft2);color:var(--fg);font-size:12.5px;text-decoration:none;white-space:nowrap;transition:border-color .15s,background .15s}
+.pf-star:hover{border-color:var(--faint);background:#fff}
+.pf-gh{display:inline-flex;color:var(--muted)}
+.pf-prompt{color:var(--muted)}
+.pf-prompt b{font-weight:500;color:var(--fg)}
+.pf-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink);font-weight:500}
+.pf-star:hover .pf-pill{background:var(--soft)}
+.pf-star-i{color:#e2a421}
+.pf-arrow{color:var(--faint);font-size:11px;margin-left:-1px}
+.pf-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translate(-50%,4px);width:250px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 10px 24px rgba(15,23,42,.10);opacity:0;visibility:hidden;transition:opacity .15s,transform .15s;pointer-events:none;z-index:6;display:grid;gap:3px}
+.pf-star-wrap:hover .pf-tip,.pf-star-wrap:focus-within .pf-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.pf-tip strong{font-weight:600;color:var(--ink);font-size:12.5px}
+.pf-tip span{font-size:12px;color:var(--muted)}
+.pf-fb{justify-self:end;display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;text-decoration:none}
+.pf-fb:hover{color:var(--fg)}
+@media(max-width:760px){.pfoot{grid-template-columns:1fr;justify-items:center;text-align:center;gap:14px}.pf-brand,.pf-fb{justify-self:center}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="top-in">
+  <div class="brand" id="brand">客序<span>本机运行 · 凭证只存在这台电脑</span></div>
+  <nav class="steps">
+    <button class="st" data-v="connect"><i>1</i><b>连接</b></button>
+    <button class="st" data-v="overview"><i>2</i><b>盘点</b></button>
+    <button class="st" data-v="plan"><i>3</i><b>方案</b></button>
+    <button class="st" data-v="report"><i>4</i><b>成果</b></button>
+    <button class="st" data-v="confirm"><i>5</i><b>确认单</b></button>
+  </nav>
+</div></header>
+
+<main>
+<div class="note y" id="banner" hidden></div>
+
+<!-- 1 连接 -->
+<section class="view" id="v-connect">
+  <h1>先连上你的企业微信</h1>
+  <p class="sub">只要两个值。它们只保存在你这台电脑上，不会经过 AI 对话，也不会上传。</p>
+  <div class="gates" id="gates">
+    <div class="gates-h">开始之前，先看得过几道关</div>
+    <ol class="gates-l">
+      <li><span class="gn">1</span><span class="gb"><span class="gt">拿到应用 Secret</span><span class="gd">要管理员给你，几分钟</span></span><span class="gk easy">好过</span></li>
+      <li><span class="gn">2</span><span class="gb"><span class="gt">把应用加进「可调用接口的应用」</span><span class="gd">后台点两下，几分钟</span></span><span class="gk easy">好过</span></li>
+      <li><span class="gn">3</span><span class="gb"><span class="gt">企业可信 IP</span><span class="gd">要先有备案域名或接收消息服务器，得技术同事配</span></span><span class="gk hard">多数人卡在这</span></li>
+    </ol>
+    <div class="gates-f">第三关可能要等几天，不怪你。过不去也不亏——我可以把话写好，你随时转给技术同事。<a class="lnk" data-gate>先看写好的话</a></div>
+  </div>
+  <div class="gate-wait" id="gate-wait" hidden>
+    <div><b>第 0 关还没过</b> <span class="muted" id="gate-wait-t"></span></div>
+    <div class="row"><button class="btn sm" id="gate-done">他弄好了</button><button class="btn ghost sm" data-gate>再看一遍</button></div>
+  </div>
+  <div class="handoff" id="need-help">
+    <div class="q">
+      <div class="ck-t">现在先别填任何东西</div>
+      <div class="ck-d">要填的两个值在你的企微后台里。回对话框说一句，AI 会一次只带你做一步。</div>
+      <div class="say"><span id="say-guide">带我拿企业ID 和 Secret</span><button class="btn ghost sm" data-copy="say-guide">复制</button></div>
+    </div>
+  </div>
+  <details class="card have mt" id="have">
+    <summary>我已经有这两个值了</summary>
+    <div class="ipbar">
+      <div class="t">这台电脑的地址</div>
+      <div class="row" style="margin-top:6px"><span class="v" id="ipval">正在查询…</span><button class="btn ghost sm" id="btn-ip" hidden>复制</button><button class="btn ghost sm" id="btn-ip-retry" hidden>重试</button></div>
+      <div class="hint" id="ipnote" style="margin-top:6px"></div>
+      <div class="hint" style="margin-top:6px">加可信 IP 时被企微拦住，弹出「请先设置可信域名或接收消息服务器URL」？<a class="lnk" data-gate>看怎么办</a></div>
+    </div>
+    <div class="field">
+      <label>企业ID</label>
+      <input class="inp" id="corp" placeholder="ww 开头的一串" autocomplete="off" spellcheck="false">
+      <div class="hint">在「我的企业 → 企业信息」最下面。</div>
+    </div>
+    <div class="field">
+      <label>应用 Secret</label>
+      <input class="inp" id="secret" type="password" placeholder="粘贴进来，输入后不显示" autocomplete="off">
+      <div class="hint" id="sec-saved" hidden>已保存过，不改就留空。</div>
+    </div>
+    <div class="row">
+      <button class="btn" id="btn-connect">连接并检测</button>
+      <a class="btn ghost" href="https://work.weixin.qq.com/wework_admin/frame" target="_blank" rel="noopener">打开管理后台</a>
+    </div>
+    <div class="ck-d" style="line-height:2;border-top:1px solid var(--line);padding-top:18px">
+      会自动检测：企业ID 和 Secret 对不对 · 这台电脑能不能访问接口 · 应用有没有客户联系权限 · 有几位员工、多少客户。哪一项不通过，就只告诉你那一项怎么改。
+    </div>
+  </details>
+  <div class="card mt" id="checks-card" hidden>
+    <h3>检测结果</h3>
+    <div class="checks" id="checks"></div>
+    <div class="say mt"><span id="say-stuck">我卡在连接这一步了，页面上显示：</span><button class="btn ghost sm" data-copy="say-stuck">复制</button></div>
+  </div>
+
+  <!-- 第 0 关：只有加可信 IP 被企微拦住时才展开 -->
+  <div class="card mt" id="gate" hidden>
+    <div class="gate-k">第 0 关 · 只用过一次</div>
+    <h2>加可信 IP 之前，企微还要你先配一个域名</h2>
+    <p class="lead">这不是你填错了。企微规定：配置企业可信 IP 前，必须先给这个应用设置「可信域名」或「接收消息服务器 URL」，而这两项都要求域名备案在你们公司名下。所以这一步要请技术同事帮忙，通常要等几个小时。后面几步就快了。</p>
+
+    <ol class="road">
+      <li class="here"><i></i><b>现在</b><span>等一个配置</span><em>几小时到几天</em></li>
+      <li><i></i><b>连接</b><span>1 分钟</span></li>
+      <li><i></i><b>盘点</b><span>几分钟，看清全部客户</span></li>
+      <li><i></i><b>定方案</b><span>和 AI 聊几句</span></li>
+      <li><i></i><b>执行</b><span>几分钟，随时可撤销</span></li>
+    </ol>
+
+    <div class="ba" role="img" aria-label="完成前后的客户资料对比（示意）：左边只有昵称，右边有备注和标签">
+      <div class="ba-col">
+        <div class="ba-h">现在</div>
+        <div class="ba-row"><i class="av"></i><div><div class="nm">客户 A</div><div class="none">没有备注 · 没有标签</div></div></div>
+        <div class="ba-row"><i class="av"></i><div><div class="nm">客户 B</div><div class="none">没有备注 · 没有标签</div></div></div>
+        <div class="ba-row"><i class="av"></i><div><div class="nm">客户 C</div><div class="none">没有备注 · 没有标签</div></div></div>
+        <div class="ba-row"><i class="av"></i><div><div class="nm">客户 D</div><div class="none">没有备注 · 没有标签</div></div></div>
+      </div>
+      <div class="ba-arrow"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15"/><path d="M13 6l6 6-6 6"/></svg></div>
+      <div class="ba-col after">
+        <div class="ba-h">完成后</div>
+        <div class="ba-row"><i class="av"></i><div><div class="nm">客户 A</div><div class="co">备注：某某科技 · 采购负责人</div><div class="chips"><span class="chip g">已签约</span><span class="chip">渠道-官网</span></div></div></div>
+        <div class="ba-row"><i class="av"></i><div><div class="nm">客户 B</div><div class="co">备注：某某投资 · 合伙人</div><div class="chips"><span class="chip y">重点跟进</span><span class="chip">渠道-转介绍</span></div></div></div>
+        <div class="ba-row"><i class="av"></i><div><div class="nm">客户 C</div><div class="co">备注：某某贸易 · 总经理</div><div class="chips"><span class="chip">渠道-展会</span></div></div></div>
+        <div class="ba-row"><i class="av"></i><div><div class="nm">客户 D</div><div class="co">备注：某某实业 · 销售经理</div><div class="chips"><span class="chip">渠道-公众号</span></div></div></div>
+      </div>
+    </div>
+    <div class="ba-cap">示意图。标签和备注按你和 AI 定的规则来，工具只负责准确地打上去。</div>
+
+    <h3 class="mt2">先查有没有现成的</h3>
+    <ol class="steps">
+      <li>去 <span class="path"><b>应用管理</b><s>/</s><b>自建</b></span>，把已有的应用逐个点进去，拉到最下面「企业可信IP」，点「配置」。</li>
+      <li><b>能直接填 IP</b> 的，就是已经配好的，用它。<b>弹出「请先设置可信域名或接收消息服务器URL」</b>的，是还没配过的。</li>
+    </ol>
+
+    <h3 class="mt2">都不行的话，把这段发给技术同事</h3>
+    <div class="tpl" id="tpl-chat"></div>
+    <div class="row"><button class="btn" data-copy="tpl-chat">复制这段，发给他</button><button class="btn ghost" data-copy="tpl-mail">复制邮件版</button></div>
+    <details class="more"><summary>改成自己的称呼和应用名，或先看邮件版</summary>
+      <div class="g-in">
+        <div><label>怎么称呼他（可不填）</label><input class="inp" id="g-who" placeholder="比如：张工 / IT 部" autocomplete="off"></div>
+        <div><label>应用名称（可不填）</label><input class="inp" id="g-app" placeholder="不填就写「客户整理」" autocomplete="off"></div>
+        <div><label>期望什么时候好（可不填）</label><input class="inp" id="g-due" placeholder="比如：本周五前" autocomplete="off"></div>
+      </div>
+      <div class="tpl" id="tpl-mail"></div>
+    </details>
+
+    <div class="note y">发出去之后，这一步可以先放下。工具会记住你停在这里，下次打开页面会提醒你。技术同事弄好后，回来点「连接并检测」就行。</div>
+    <div class="row"><button class="btn ghost" id="gate-later">我先去忙别的</button></div>
+  </div>
+</section>
+
+<!-- 2 盘点 -->
+<section class="view" id="v-overview">
+  <h1 id="ov-title">你的客户，一眼看清</h1>
+  <p class="sub" id="ov-sub"></p>
+  <div id="ov-pull" class="card" hidden>
+    <div class="row" style="justify-content:space-between">
+      <div><div class="ck-t" id="pull-t">把所有客户的资料读到本机</div><div class="ck-d" id="pull-d">只读不改。读完你会看到这些客户的全貌。</div></div>
+      <button class="btn" id="btn-pull">开始盘点</button>
+    </div>
+    <div class="prog" id="pull-prog" hidden><div class="tr"><div class="fl"></div></div><div class="tx"><span class="m"></span><span class="c"></span></div></div>
+  </div>
+  <div id="ov-body" hidden>
+    <div class="grid g4">
+      <div class="card kpi"><div class="n" id="k-total">0</div><div class="l">位客户</div></div>
+      <div class="card kpi"><div class="n" id="k-untag">0</div><div class="l">没有任何企业标签</div></div>
+      <div class="card kpi"><div class="n" id="k-rname">0</div><div class="l">备注就是昵称</div></div>
+      <div class="card kpi"><div class="n" id="k-corp">0</div><div class="l">知道公司名</div></div>
+    </div>
+    <div class="grid g2 mt">
+      <div class="card"><h3>要整理谁的客户 <span class="muted" style="font-weight:400">· 取消勾选就不会动他的客户</span></h3><div class="bars members" id="b-members"></div></div>
+      <div class="card"><h3>客户是怎么加进来的</h3><div class="bars" id="b-sources"></div></div>
+    </div>
+    <div class="grid g2 mt">
+      <div class="card"><h3>现在已经在用的企业标签</h3><div class="chips" id="c-etags"></div></div>
+      <div class="card"><h3>员工自己打的个人标签 <span class="muted" style="font-weight:400">· 只能看，改不了</span></h3><div class="chips" id="c-ptags"></div><div class="hint mt" id="ptag-hint"></div></div>
+    </div>
+    <div class="handoff">
+      <div class="q">
+        <div class="ck-t">下一步：和 AI 一起定分类</div>
+        <div class="ck-d">AI 已经能读到这份数据。回到对话框，它会先告诉你看出了什么，再问你几个问题。手上有客户名单（Excel）的话，直接发给它，它会帮你逐个对上。</div>
+        <div class="say"><span id="say1">帮我看看这些客户该怎么分类</span><button class="btn ghost sm" data-copy="say1">复制</button></div>
+      </div>
+    </div>
+    <div class="row mt"><button class="btn ghost sm" id="btn-repull">重新读取最新数据</button><span class="hint" id="ov-upd" style="margin:0"></span></div>
+  </div>
+</section>
+
+<!-- 3 方案 -->
+<section class="view" id="v-plan">
+  <div id="plan-empty" class="empty">
+    <div class="big">方案还没出来</div>
+    <div>回到 AI 对话框把分类聊定，AI 会把方案送到这里，你在这里确认后才会真正写入。</div>
+    <div class="say" style="max-width:420px;margin:24px auto 0"><span id="say2">帮我看看这些客户该怎么分类</span><button class="btn ghost sm" data-copy="say2">复制</button></div>
+  </div>
+  <div id="plan-body" hidden>
+    <h1>确认方案</h1>
+    <p class="sub">下面是 AI 和你商量出来的方案。点确认之前，企业微信里什么都不会变。</p>
+    <div id="p-notes"></div>
+    <div class="grid g4">
+      <div class="card kpi"><div class="n" id="p-rows">0</div><div class="l">条客户记录会被整理</div></div>
+      <div class="card kpi"><div class="n" id="p-tags">0</div><div class="l">种标签</div></div>
+      <div class="card kpi"><div class="n" id="p-rmk">0</div><div class="l">条会改备注</div></div>
+      <div class="card kpi"><div class="n" id="p-mem">0</div><div class="l">位员工的客户</div></div>
+    </div>
+    <div class="card mt"><h3>每种标签会打给多少人</h3><div class="bars" id="p-bars"></div></div>
+    <div class="card mt">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px">
+        <h3 style="margin:0">全部明细 <span class="muted" style="font-weight:400" id="p-count"></span></h3>
+        <div class="row"><input class="inp" id="p-q" placeholder="搜客户名、员工、标签" style="width:220px;padding:7px 12px;font-family:var(--sans)"><button class="btn ghost sm" id="btn-export">导出方案</button></div>
+      </div>
+      <div class="tbl-wrap"><table><thead><tr><th>客户</th><th>企业员工</th><th>要打的标签</th><th>备注</th></tr></thead><tbody id="p-tbody"></tbody></table></div>
+      <div class="row mt"><button class="btn ghost sm" id="p-more" hidden>再看 50 条</button></div>
+    </div>
+    <div class="card mt">
+      <div class="act" id="a-tags">
+        <div class="no">1</div>
+        <div class="bd"><div class="tt">准备标签</div><div class="ck-d" id="a-tags-d"></div><div class="chips mt" id="a-tags-c"></div><div class="row mt" id="a-tags-b"></div></div>
+      </div>
+      <div class="act" id="a-pilot">
+        <div class="no">2</div>
+        <div class="bd"><div class="tt">先试 10 条</div><div class="ck-d" id="a-pilot-d">从不同员工、不同标签里各挑几条来试。改完自动回读核对，你也可以打开企业微信手机端亲眼看看。</div><div class="row mt" id="a-pilot-b"></div></div>
+      </div>
+      <div class="act" id="a-full">
+        <div class="no">3</div>
+        <div class="bd"><div class="tt">全部执行</div><div class="ck-d" id="a-full-d">试跑没问题再做。中途关掉页面不会坏，已经改的会保留；万一要反悔，成果页可以撤销。</div><div class="row mt" id="a-full-b"></div></div>
+      </div>
+      <div class="prog" id="run-prog" hidden><div class="tr"><div class="fl"></div></div><div class="tx"><span class="m"></span><span class="c"></span></div></div>
+      <div class="live" id="run-live" hidden>
+        <div class="live-h"><span id="live-t">正在一条一条改</span><span id="live-n"></span></div>
+        <ul class="live-l" id="live-l"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 成果 -->
+<section class="view" id="v-report">
+  <div id="rp-empty" class="empty"><div class="big">还没有执行结果</div><div>全部执行完，这里会给你一份完整的账。</div></div>
+  <div id="rp-body" hidden>
+    <div class="muted" style="font-size:14px">整理完成</div>
+    <div class="row" style="align-items:baseline;gap:16px;margin:8px 0 6px"><div class="hero-n" id="r-ok">0</div><div style="font-size:18px">条客户记录已分好类</div></div>
+    <p class="sub" id="r-sub"></p>
+    <div class="save" id="r-save" hidden>
+      <div class="save-k">同样的活，手工一个个点</div>
+      <div class="save-r"><span class="save-n" id="r-save-h">0</span><span class="save-u" id="r-save-hu">小时</span><span class="save-vs">→</span><span class="save-n sm" id="r-save-a">0</span><span class="save-u" id="r-save-au">分钟</span></div>
+      <div class="save-d" id="r-save-d"></div>
+    </div>
+    <div class="note r" id="r-abort" hidden></div>
+    <div class="grid g3">
+      <div class="card">
+        <h3>这次的账</h3>
+        <table><tbody id="r-acct"></tbody></table>
+        <h3 class="mt2">客户池</h3>
+        <table><tbody id="r-pool"></tbody></table>
+        <div class="row mt" id="r-rb"></div>
+        <div class="prog" id="r-prog" hidden><div class="tr"><div class="fl"></div></div><div class="tx"><span class="m"></span><span class="c"></span></div></div>
+      </div>
+      <div class="card">
+        <h3>分享这次成果</h3>
+        <canvas id="share" width="900" height="1125"></canvas>
+        <div class="row mt"><button class="btn sm" id="btn-save">保存图片</button><span class="hint" style="margin:0">图上只有比例，没有客户信息</span></div>
+      </div>
+    </div>
+    <div id="r-left"></div>
+    <div class="upsell mt" id="upsell" hidden>
+      <div style="flex:1"><div class="k">下一步可以做什么</div><div class="t" id="u-t"></div><p id="u-p"></p></div>
+      <a class="btn" id="u-a" target="_blank" rel="noopener"></a>
+    </div>
+  </div>
+</section>
+
+<!-- 5 确认单 -->
+<section class="view" id="v-confirm">
+  <h1>确认单</h1>
+  <p class="sub">每一项会往企业微信写数据的操作，都先在这里列出来。你看过内容没问题，再点「确认执行」；不点，企业微信里什么都不会变。</p>
+  <div id="writes"></div>
+</section>
+
+  <footer class="pfoot" aria-label="关于客序">
+    <a class="pf-brand" id="pf-brand" href="https://github.com/ikevss/kexu" target="_blank" rel="noopener noreferrer">
+      <span class="pf-mark" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><rect width="24" height="24" rx="6" fill="#f7f6f3"/><rect x="5" y="5.6" width="14" height="2.8" rx="1.4" fill="#111827"/><rect x="5" y="10.4" width="9.6" height="2.8" rx="1.4" fill="#111827"/><rect x="5" y="15.2" width="10.4" height="2.8" rx="1.4" fill="#111827"/><circle cx="18.6" cy="16.6" r="2" fill="#ea8a3c"/></svg></span>
+      <span class="pf-words">
+        <span class="pf-name" id="pf-name">客序</span>
+        <span class="pf-tag" id="pf-tag">把企业微信里的老客户，理出秩序</span>
+      </span>
+    </a>
+    <span class="pf-star-wrap">
+      <a class="pf-star" id="pf-star" href="https://github.com/ikevss/kexu" target="_blank" rel="noopener noreferrer">
+        <span class="pf-gh" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></span>
+        <span class="pf-prompt">如果 <b id="pf-name2">客序</b> 帮到了你</span>
+        <span class="pf-pill"><svg class="pf-star-i" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.6l2.87 5.98 6.53.85-4.79 4.55 1.2 6.5L12 17.36l-5.81 3.12 1.2-6.5L2.6 9.43l6.53-.85z"/></svg><span>点个 Star</span><span class="pf-arrow" aria-hidden="true">↗</span></span>
+      </a>
+      <span class="pf-tip" role="tooltip"><strong>在 GitHub 支持客序</strong><span>你的每一颗 Star，都是继续开源打磨的动力。</span></span>
+    </span>
+    <a class="pf-fb" id="pf-issues" href="https://github.com/ikevss/kexu/issues" target="_blank" rel="noopener noreferrer">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.6L3.5 14v-2.3h-1a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/></svg>
+      <span>反馈与建议</span>
+    </a>
+  </footer>
+
+</main>
+
+<div class="mask" id="mask"><div class="dlg"><h4 id="d-t"></h4><p id="d-p"></p><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="d-no">再想想</button><button class="btn" id="d-yes">确认</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const hp=new URLSearchParams(location.hash.slice(1));
+const TOKEN=hp.get('t')||sessionStorageGet('t');
+function sessionStorageGet(k){try{return sessionStorage.getItem(k)}catch(e){return null}}
+try{if(TOKEN)sessionStorage.setItem('t',TOKEN)}catch(e){}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('zh-CN');
+const pct=(a,b)=>b?Math.round(a*100/b):0;
+let S={}, OV=null, PL=null, RP=null, view='', PR={q:'',rows:[],total:0};
+
+async function api(p,body){
+  const c=new AbortController(),tm=setTimeout(()=>c.abort(),120000);
+  let r;
+  try{r=await fetch(p,{method:body?'POST':'GET',headers:{'X-Token':TOKEN||'','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:c.signal})}
+  finally{clearTimeout(tm)}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||('请求失败 '+r.status));
+  return j;
+}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+function ask(t,p,yes='确认'){return new Promise(ok=>{$('#d-t').textContent=t;$('#d-p').textContent=p;$('#d-yes').textContent=yes;$('#mask').classList.add('on');
+  $('#d-yes').onclick=()=>{$('#mask').classList.remove('on');ok(true)};$('#d-no').onclick=()=>{$('#mask').classList.remove('on');ok(false)}})}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-copy]'); if(c){copy($('#'+c.dataset.copy).textContent)}
+  const qh=e.target.closest('.q-h'); if(qh){qh.parentElement.classList.toggle('on')}
+  const s=e.target.closest('.st'); if(s){go(s.dataset.v)}
+  const g=e.target.closest('[data-gate]'); if(g){openGate()}
+});
+window.addEventListener('hashchange',()=>{const v=new URLSearchParams(location.hash.slice(1)).get('v');if(v)go(v)});
+function copy(t){navigator.clipboard?.writeText(t).then(()=>toast('已复制'),()=>toast('复制失败，请手动选中'))}
+
+function bars(el,items,opt={}){
+  const max=Math.max(1,...items.map(x=>x.n));
+  el.innerHTML=items.map((x,i)=>`<div class="bar">${opt.check?`<label title="${esc(x.name)}"><input type="checkbox" value="${esc(x.value||x.name)}" ${opt.checked(x.value||x.name)?'checked':''}>${esc(x.name)}</label>`:`<span class="nm" title="${esc(x.name)}">${esc(x.name)}</span>`}
+    <div class="tr"><div class="fl" style="width:${x.n*100/max}%;animation-delay:${i*60}ms"></div></div><span class="v">${fmt(x.n)}</span></div>`).join('');
+}
+function chips(el,items,cls=''){el.innerHTML=items.length?items.map(x=>`<span class="chip ${typeof cls=='function'?cls(x.name):cls}">${esc(x.name)}<em>${fmt(x.n)}</em></span>`).join(''):'<span class="muted" style="font-size:13.5px">没有</span>'}
+function kpi(el,n,total){el.innerHTML=fmt(n)+(total?`<small>${pct(n,total)}%</small>`:'')}
+function prog(el,j){el.hidden=false;const ind=!j.total;el.classList.toggle('ind',ind);el.querySelector('.fl').style.width=ind?'':pct(j.done,j.total)+'%';
+  el.querySelector('.m').textContent=j.msg||'';el.querySelector('.c').textContent=j.total?`${fmt(j.done)} / ${fmt(j.total)}`:''}
+async function waitJob(el,onTick){
+  let fails=0;
+  for(;;){
+    let j;
+    try{j=await api('/api/job');fails=0}
+    catch(e){
+      if(++fails>12){el.hidden=false;el.querySelector('.m').textContent='和控制台断开了。回到对话框说「重新打开客户整理」。';throw e}
+      el.hidden=false;el.classList.add('ind');el.querySelector('.m').textContent='和控制台断开了，正在重试…';
+      await new Promise(r=>setTimeout(r,1000));continue
+    }
+    prog(el,j);
+    if(onTick)onTick(j);
+    if(j.status!=='running')return j;
+    await new Promise(r=>setTimeout(r,800));
+  }
+}
+
+/* ---------- 路由 ---------- */
+async function refresh(){S=await api('/api/state');const b=S.brand||{};
+  if(b.product){$('#brand').firstChild.textContent=b.product;document.title=b.product;$('#pf-name').textContent=b.product;$('#pf-name2').textContent=b.product}
+  if(b.tagline)$('#pf-tag').textContent=b.tagline;
+  if(b.url){const ru=String(b.url).replace(/\/+$/,'');$('#pf-brand').href=ru;$('#pf-star').href=ru;$('#pf-issues').href=ru+'/issues'}
+  const f=S.facts||{},su=S.summary;
+  const done={connect:!!f.connected||!!su.contacts,overview:!!su.contacts,plan:!!su.plan_file,report:!!f.run_full};
+  $$('.st').forEach(x=>x.classList.toggle('done',done[x.dataset.v]));
+  const it=su.interrupted;
+  $('#banner').hidden=!it;
+  if(it)$('#banner').textContent=`上次有一次「${{pull:'盘点',tags:'建标签',pilot:'试跑',full:'全部执行',rollback:'撤销',write:'写操作'}[it.kind]||'任务'}」没有正常结束（开始于 ${it.at}，控制台被关掉了）。已经改过的客户可以在成果页撤销；不确定就回对话框问 AI。`;
+  return su.stage;
+}
+function go(v){view=v;$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.st').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
+  window.scrollTo({top:0});({connect:showConnect,overview:showOverview,plan:showPlan,report:showReport,confirm:showConfirm})[v]?.()}
+
+/* ---------- 1 连接 ---------- */
+const FIX={
+  corp_id:()=>`<div class="fix">去这里复制企业ID：<ol><li><div class="path"><b>管理后台</b><s>/</s><b>我的企业</b><s>/</s><b>企业信息</b></div></li><li>页面最下方「企业ID」，整串复制，ww 开头。</li></ol></div>`,
+  secret:()=>`<div class="fix">重新复制 Secret：<ol><li><div class="path"><b>应用管理</b><s>/</s><b>自建</b><s>/</s><b>点进一个应用</b></div></li><li>点 Secret 旁的「查看」，在企业微信里收到后复制。</li></ol></div>`,
+  ip:c=>{if(c.ip){IP=c.ip;IPSRC='wecom';showIp()}return `<div class="fix">把下面这个地址加进白名单：<div><span class="ipbox"><span id="ipv">${esc(c.ip||'（页面顶部会显示这台电脑的地址）')}</span>${c.ip?'<button class="btn ghost sm" data-copy="ipv">复制</button>':''}</span></div>
+    <ol><li><div class="path"><b>应用管理</b><s>/</s><b>自建</b><s>/</s><b>你的应用</b><s>/</s><b>最下面 开发者接口</b><s>/</s><b>企业可信IP</b></div></li><li>点「配置」，粘贴进去，保存。</li></ol><div class="hint">这是企微自己报出来的地址。换了网络（公司 / 家里 / 开代理）会变，到时候再加一次。</div><div class="hint">加 IP 时如果企微提示「请先设置可信域名或接收消息服务器URL」，那是另一道要求，不是你填错了。<a class="lnk" data-gate>看怎么办</a></div></div>`},
+  app:()=>`<div class="fix">给应用开权限：<ol><li>还没有自建应用的话，先去 <div class="path"><b>应用管理</b><s>/</s><b>自建</b></div> 新建一个（需要管理员，只要名称和可见范围）。</li><li><div class="path"><b>客户与上下游</b><s>/</s><b>客户联系</b><s>/</s><b>客户</b><s>/</s><b>右上角「API」</b><s>/</s><b>可调用接口的应用</b></div></li><li>点「修改」，把这个应用勾上，确定。</li></ol></div>`,
+  scope:()=>`<div class="fix">把员工加进来：<ol><li><div class="path"><b>客户与上下游</b><s>/</s><b>客户联系</b><s>/</s><b>权限配置</b></div></li><li>「使用范围」里把手里有客户的员工都加上。</li></ol></div>`,
+  visible:()=>`<div class="fix">两个可能，逐个排除：<ol><li>自建应用看得到的员工太少：<div class="path"><b>应用管理</b><s>/</s><b>自建</b><s>/</s><b>你的应用</b><s>/</s><b>可见范围</b></div>，直接选全公司。</li><li>企业还没认证（未认证上限 100 位客户）：<div class="path"><b>我的企业</b><s>/</s><b>企业信息</b></div> 里看认证状态。</li></ol></div>`,
+  network:()=>`<div class="fix">检查这台电脑能不能上网；开了代理的话先关掉再试。</div>`,
+};
+function showConnect(){
+  const f=S.facts||{};
+  $('#corp').value=S.corp_id||'';$('#sec-saved').hidden=!S.has_secret;$('#need-help').hidden=!!f.connected;
+  $('#gates').hidden=!!(f.connected||f.gate_wait);showGateWait();
+  $('#have').open=!!(S.has_secret||S.corp_id||f.connected||f.last_check);
+  if(f.connected&&f.members_live&&!$('#checks').innerHTML){renderChecks([{key:'creds',ok:true,title:'已连接'},{key:'scope',ok:true,title:`找到 ${f.members_live.length} 位员工，共 ${fmt(f.total_live)} 位客户`,members:f.members_live}],true)}
+}
+function renderChecks(cs,ok){
+  $('#checks-card').hidden=false;
+  $('#checks').innerHTML=cs.map(c=>`<div class="ck"><span class="dot ${c.ok===true?'ok':c.ok===false?'bad':'ask'}"></span><div style="flex:1">
+    <div class="ck-t">${esc(c.title)}</div>${c.detail?`<div class="ck-d">${esc(c.detail)}</div>`:''}${c.ok===false&&c.fix&&FIX[c.fix]?FIX[c.fix](c)+'<div class="row mt"><button class="btn sm" onclick="doConnect()">改好了，重新检测</button></div>':''}
+    ${c.members?`<div class="chips mt">${c.members.slice(0,8).map(m=>`<span class="chip">${esc(m.userid)}<em>${fmt(m.n)}</em></span>`).join('')}</div>`:''}</div></div>`).join('')
+    +(ok?`<div class="ck"><span class="dot ok"></span><div style="flex:1"><div class="ck-t">都通了</div><div class="row mt"><button class="btn" onclick="go('overview')">下一步：盘点客户</button></div></div></div>`:'');
+}
+async function doConnect(){
+  const b=$('#btn-connect');b.disabled=true;b.textContent='检测中…';
+  $('#checks-card').hidden=false;$('#checks').innerHTML='<div class="ck"><span class="dot run"></span><div class="ck-t">正在逐项检测，十几秒…</div></div>';
+  try{const r=await api('/api/connect',{corp_id:$('#corp').value.trim(),secret:$('#secret').value.trim()});$('#secret').value='';
+    renderChecks(r.checks,r.ok);await refresh();if(r.ok){$('#gates').hidden=true;$('#gate-wait').hidden=true;$('#need-help').hidden=true;toast('连接成功')}
+  }catch(e){$('#checks').innerHTML=`<div class="note r">${esc(e.message)}</div>`}
+  b.disabled=false;b.textContent='连接并检测';
+}
+$('#btn-connect').onclick=doConnect;
+let IP='',IPSRC='';
+function showIp(){
+  $('#ipval').textContent=IP||'没查出来';
+  $('#btn-ip').hidden=!IP;$('#btn-ip-retry').hidden=!!IP;
+  $('#ipnote').textContent=!IP?'':(IPSRC==='wecom'?'这是企业微信自己看到的地址，最准。':'这是 IP 服务查到的地址。企微看到的可能不同，检测不通过时这里会换成企微看到的那个。');
+}
+async function loadIp(){   // 打开页面就查，不用用户找
+  $('#ipval').textContent='正在查询…';$('#btn-ip').hidden=true;$('#btn-ip-retry').hidden=true;$('#ipnote').textContent='';
+  try{const r=await api('/api/ip');IP=r.ip||'';IPSRC=r.source||'service'}catch(e){IP=''}
+  showIp();
+  if(!$('#gate').hidden)gateTpl();
+}
+$('#btn-ip').onclick=()=>copy(IP);$('#btn-ip-retry').onclick=loadIp;
+
+/* ---------- 第 0 关：可信 IP 的前置条件 ---------- */
+function ago(s){const t=Date.parse(String(s).replace(' ','T'));if(isNaN(t))return '有一阵了';
+  const m=Math.max(0,Math.floor((Date.now()-t)/60000));if(m<60)return '刚开始等';if(m<1440)return `已等 ${Math.floor(m/60)} 小时`;return `已等 ${Math.floor(m/1440)} 天`}
+function showGateWait(){const w=(S.facts||{}).gate_wait;$('#gate-wait').hidden=!w;
+  if(w)$('#gate-wait-t').textContent=`你在等${w.who?' '+w.who:'技术同事'}配置（${ago(w.at)}）。他弄好了就点右边。`}
+function gateTpl(){
+  const who=$('#g-who').value.trim(),app=$('#g-app').value.trim()||'客户整理',due=$('#g-due').value.trim();
+  const ip=IP||'（页面顶部显示的这台电脑的地址）';
+  $('#tpl-chat').textContent=`${who?'你好，'+who+'：':'你好：'}
+
+想请你帮我开通企业微信「客户联系」接口的访问权限，我卡在「企业可信 IP」这一步了。
+
+我在用一个本地工具批量给存量客户打企业标签、改备注，它通过公司企业微信的官方接口调用。企微要求先把运行它的这台电脑的公网 IP 加进「企业可信 IP」，但后台提示：配置企业可信 IP 前，必须先给这个应用设置「可信域名」或「接收消息服务器 URL」，而这两项都要求域名备案在咱们公司名下。我没有域名和服务器，想请你帮忙二选一，哪个方便用哪个。
+
+方案一：给自建应用「${app}」配一个接收消息服务器（还没有这个应用的话请先新建）
+后台：应用管理 → 自建 → ${app} → 接收消息 → 设置API接收
+需要一个外网能访问的地址（http 或 https），域名须备案在咱们公司名下，并实现：
+1. GET 校验：收到 msg_signature、timestamp、nonce、echostr 后，验签并解密 echostr，1 秒内原样返回解密出的明文（不加引号、换行、BOM）
+2. POST 推送：5 秒内返回 HTTP 200，空响应体即可
+Token 和 EncodingAESKey 在那个页面点「随机获取」就行。
+官方文档：https://developer.work.weixin.qq.com/document/10514
+
+方案二：给「${app}」配一个可信域名
+后台：应用管理 → 自建 → ${app} → 企业可信IP → 设置可信域名
+域名须已完成 ICP 备案，且备案主体与咱们公司相同或有关联，否则校验不过。
+官方说明：https://open.work.weixin.qq.com/wwopen/common/readDocument/40754
+
+配好之后，在同一个应用页面的「企业可信IP」里加上这个 IP：${ip}
+然后告诉我一声就行。${due?'\n希望能在'+due+'之前弄好，麻烦你了。':''}
+
+如果公司已经有哪个自建应用配过域名或接收消息服务器，直接用那个最快，告诉我应用名就可以。`;
+  $('#tpl-mail').textContent=`主题：【申请】企业微信接口开通：需为应用「${app}」配置可信域名或接收消息服务器
+
+${who||'IT 同事'}：
+
+你好。
+
+因业务需要，我需要使用企业微信「客户联系」接口，对公司存量客户批量整理企业标签和备注。工具在公司电脑上本机运行，只调用官方接口。
+
+目前卡点：企业微信要求在配置「企业可信 IP」之前，必须先为该自建应用设置「可信域名」或「接收消息服务器 URL」，两者都要求域名备案主体与本公司相同或存在关联关系。特申请协助完成以下任一项：
+
+一、为自建应用「${app}」配置接收消息服务器（还没有该应用的话请先新建）
+  后台路径：应用管理 → 自建 → ${app} → 接收消息 → 设置API接收
+  要求：外网可访问的 http/https 地址，域名备案在本公司名下；GET 校验需验签并解密 echostr 后 1 秒内原样返回明文；POST 推送 5 秒内返回 HTTP 200
+  文档：https://developer.work.weixin.qq.com/document/10514
+
+二、为「${app}」配置可信域名
+  后台路径：应用管理 → 自建 → ${app} → 企业可信IP → 设置可信域名
+  要求：域名已完成 ICP 备案，备案主体与本公司相同或有关联
+  说明：https://open.work.weixin.qq.com/wwopen/common/readDocument/40754
+
+完成后，请在该应用的「企业可信IP」中加入：${ip}
+并回复告知。
+
+${due?'期望完成时间：'+due+'\n':''}申请人：____
+日期：${new Date().toLocaleDateString('zh-CN')}`;
+}
+function openGate(){$('#gate').hidden=false;gateTpl();$('#gate').scrollIntoView({behavior:'smooth',block:'start'})}
+['g-who','g-app','g-due'].forEach(id=>$('#'+id).addEventListener('input',gateTpl));
+$('#gate-later').onclick=async()=>{
+  try{await api('/api/gate',{waiting:true,who:$('#g-who').value.trim()});S=await api('/api/state');$('#gate').hidden=true;$('#gates').hidden=true;showGateWait();window.scrollTo({top:0,behavior:'smooth'});toast('记下了，回来时页面会提醒你')}
+  catch(e){toast('没记上：'+e.message)}
+};
+$('#gate-done').onclick=async()=>{try{await api('/api/gate',{waiting:false})}catch(e){}$('#gate-wait').hidden=true;window.scrollTo({top:0,behavior:'smooth'});$('#corp').focus();toast('好，点「连接并检测」试试')};
+
+/* ---------- 2 盘点 ---------- */
+async function showOverview(){
+  OV=await api('/api/overview');
+  const has=OV&&OV.total;
+  $('#ov-pull').hidden=!!has;$('#ov-body').hidden=!has;
+  if(!has){$('#ov-title').textContent='把客户读到本机';$('#ov-sub').textContent='只读不改。读完你会看到这些客户的全貌。';
+    const f=S.facts||{},ok=!!f.connected,pb=$('#btn-pull');
+    if(!ok){$('#pull-t').textContent='还没连接企业微信';$('#pull-d').textContent='连接成功后再回来点这里。';pb.textContent='去连接';pb.onclick=()=>go('connect')}
+    else{$('#pull-t').textContent='把所有客户的资料读到本机';$('#pull-d').textContent=f.total_live?`共 ${fmt(f.total_live)} 位客户，大约 ${Math.max(1,Math.round(f.total_live/900))} 分钟。期间可以离开这个页面。`:'只读不改。';pb.textContent='开始盘点';pb.onclick=doPull}
+    return}
+  $('#ov-title').textContent='你的客户，一眼看清';
+  const top=OV.members[0],N=OV.customers||OV.total;
+  $('#ov-sub').textContent=`${fmt(N)} 位客户、${fmt(OV.total)} 条跟进记录，分在 ${OV.members.length} 位员工手里`+(top?`，其中 ${top.name} 一人就有 ${pct(top.n,OV.total)}%。`:'。');
+  kpi($('#k-total'),N,0);kpi($('#k-untag'),OV.untagged,N);kpi($('#k-rname'),OV.remark_is_name,N);kpi($('#k-corp'),OV.with_corp,N);
+  const scope=(S.facts||{}).scope_members;
+  bars($('#b-members'),OV.members,{check:true,checked:n=>scope===null||scope===undefined||scope.includes(n)});
+  $('#b-members').onchange=async()=>{const m=$$('#b-members input:checked').map(x=>x.value);
+    await api('/api/scope',{members:m});await refresh();
+    toast(m.length===OV.members.length?'整理全部员工的客户':m.length?`只整理 ${m.length} 位员工的客户`:'一个都没选，方案页会提示没有可执行的客户')};
+  bars($('#b-sources'),OV.sources);
+  chips($('#c-etags'),OV.etags);
+  const sig=/删|离职|不群发|勿扰|黑名单|投诉|求职|拉黑/;
+  chips($('#c-ptags'),OV.ptags,n=>sig.test(n)?'y':'');
+  const hits=OV.ptags.filter(x=>sig.test(x.name));
+  $('#ptag-hint').textContent=hits.length?'黄色的这些是员工标记的「别打扰」信号。定方案和执行时会自动跳过这些人，不用你操心。':'';
+  $('#ov-upd').textContent='数据读取于 '+OV.updated;
+}
+async function doPull(){
+  $('#btn-pull').disabled=true;$('#btn-repull').disabled=true;
+  $('#ov-pull').hidden=false;$('#ov-body').hidden=true;
+  try{await api('/api/pull',{})}catch(e){toast(e.message);$('#btn-pull').disabled=false;$('#btn-repull').disabled=false;return}
+  let j;try{j=await waitJob($('#pull-prog'))}catch(e){return}
+  $('#btn-pull').disabled=false;$('#btn-repull').disabled=false;
+  if(j.status==='done'){toast(`读到 ${fmt(j.result.rows)} 条客户记录`);await refresh();showOverview()}
+  else{$('#pull-prog').querySelector('.m').textContent='没读完：'+(j.msg||'');}
+}
+$('#btn-repull').onclick=doPull;
+
+/* ---------- 3 方案 ---------- */
+async function showPlan(){
+  PL=await api('/api/plan');
+  const has=PL&&PL.file;
+  $('#plan-empty').hidden=!!has;$('#plan-body').hidden=!has;
+  if(!has)return;
+  const f=S.facts||{}, pilot=f.run_pilot, full=f.run_full, miss=PL.missing_tags||[];
+  const offline=PL.tag_check==='offline', none=Array.isArray(PL.scope)&&PL.scope.length===0;
+  $('#p-rows').textContent=fmt(PL.rows);$('#p-tags').textContent=PL.tags.length;$('#p-rmk').textContent=fmt(PL.remark_rows);$('#p-mem').textContent=PL.members.length;
+  let notes='';
+  if(none)notes+='<div class="note r">一个员工都没勾选。回「盘点」页勾上要整理的人。</div>';
+  if(offline)notes+='<div class="note y">连不上企业微信，标签还没核对。<button class="btn ghost sm" style="margin-left:10px" onclick="go(\'connect\')">去连接</button></div>';
+  if(PL.excluded&&PL.excluded.n)notes+=`<div class="note ${PL.skip_dnd?'y':'g'}"><label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="p-dnd" ${PL.skip_dnd?'checked':''} style="margin-top:3px"><span>${PL.skip_dnd?'跳过':'不跳过'}带「别打扰」个人标签的 ${fmt(PL.excluded.n)} 条（${PL.excluded.tags.map(t=>esc(t.name)+' '+fmt(t.n)).join('、')}）。${PL.skip_dnd?'取消勾选就是把他们也一并整理。':'勾上就把他们排除。'}</span></label></div>`;
+  if(PL.too_long)notes+=`<div class="note y">有 ${fmt(PL.too_long)} 条的备注或描述超过长度上限（备注 20 字、描述 150 字），执行时会跳过。</div>`;
+  $('#p-notes').innerHTML=notes;
+  const dnd=$('#p-dnd');
+  if(dnd)dnd.onchange=async()=>{try{await api('/api/skip_dnd',{skip:dnd.checked});await refresh();showPlan()}catch(e){toast(e.message)}};
+  bars($('#p-bars'),PL.tags.slice(0,12));
+  PR={q:$('#p-q').value.trim(),rows:[],total:0};loadRows(true);
+
+  // 1 标签
+  $('#a-tags').classList.toggle('done',!miss.length&&!offline);
+  if(offline){$('#a-tags-d').textContent='连接成功后才检查标签。';$('#a-tags-c').innerHTML='';$('#a-tags-b').innerHTML=''}
+  else if(miss.length){$('#a-tags-d').textContent=`企业微信标签库里还没有这 ${miss.length} 个标签。可以让工具直接帮你建好，也可以自己去后台建。`;
+    chips($('#a-tags-c'),miss.map(n=>({name:n,n:PL.tags.find(t=>t.name===n)?.n||0})),'y');
+    $('#a-tags-b').innerHTML='<button class="btn sm" id="btn-mk">帮我建好这些标签</button>';$('#btn-mk').onclick=()=>doTags(miss)}
+  else{$('#a-tags-d').textContent='方案里用到的标签，企业微信里都有了。';$('#a-tags-c').innerHTML='';$('#a-tags-b').innerHTML=''}
+  const canRun=!offline&&!miss.length&&PL.rows>0&&!none;
+  // 2 试跑
+  const pv=pilot&&pilot.verify||{};
+  $('#a-pilot').classList.toggle('done',!!(pilot&&pilot.ok&&!pilot.fail&&!pv.bad));
+  $('#a-pilot-b').innerHTML=pilot?`<span class="chip ${pilot.fail||pv.bad?'r':'g'}">成功 ${pilot.ok} · 失败 ${pilot.fail} · 核对异常 ${pv.bad||0}${pv.unread?`（其中 ${pv.unread} 条没能回读）`:''}</span><button class="btn ghost sm" id="btn-pilot" ${canRun?'':'disabled'}>再试一次</button>`
+    :`<button class="btn" id="btn-pilot" ${canRun?'':'disabled'}>试 10 条</button>`;
+  $('#btn-pilot').onclick=()=>doRun('pilot');
+  if(pilot&&(pilot.fail||pv.bad))$('#a-pilot-d').innerHTML='有失败或异常。回到对话框说「试跑有问题，帮我看看」，AI 会读失败原因告诉你怎么处理。';
+  // 3 全量
+  $('#a-full').classList.toggle('done',!!full&&!full.aborted);
+  const gate=PL.full_gate||{};
+  $('#a-full-b').innerHTML=full&&!full.aborted?`<span class="chip g">已完成</span><button class="btn ghost sm" onclick="go('report')">看成果</button>`
+    :`<button class="btn" id="btn-full" ${canRun&&gate.ok?'':'disabled'}>全部执行（${fmt(PL.rows)} 条）</button>${canRun&&!gate.ok?`<span class="hint" style="margin:0">${esc(gate.why)}</span>`:''}`;
+  if($('#btn-full'))$('#btn-full').onclick=()=>doRun('full');
+}
+async function loadRows(reset){
+  if(reset){PR.rows=[]}
+  try{
+    const j=await api(`/api/plan/rows?q=${encodeURIComponent(PR.q)}&offset=${PR.rows.length}&limit=50`);
+    PR.total=j.total;PR.rows.push(...j.rows);
+  }catch(e){toast(e.message)}
+  $('#p-tbody').innerHTML=PR.rows.map(r=>`<tr><td title="${esc(r.name)}">${esc(r.name)}</td><td class="muted" title="${esc(r.member)}">${esc(r.member_name||r.member)}</td><td title="${esc(r.tags)}">${esc(r.tags)||'—'}${r.remove?` <span class="chip r">移除 ${esc(r.remove)}</span>`:''}</td><td title="${esc(r.remark)}">${esc(r.remark)||'—'}</td></tr>`).join('')
+    ||'<tr><td colspan="4" class="muted">没有符合条件的</td></tr>';
+  $('#p-count').textContent=`显示 ${fmt(PR.rows.length)} / ${fmt(PR.total)} 条`;
+  $('#p-more').hidden=PR.rows.length>=PR.total;
+}
+let qTimer;$('#p-q').oninput=e=>{clearTimeout(qTimer);qTimer=setTimeout(()=>{PR.q=e.target.value.trim();loadRows(true)},300)};
+$('#p-more').onclick=()=>loadRows(false);
+$('#btn-export').onclick=async()=>{
+  try{const r=await fetch('/api/plan/export',{headers:{'X-Token':TOKEN||''}});if(!r.ok)throw new Error('导出失败');
+    const a=document.createElement('a');a.download='客户整理方案.csv';a.href=URL.createObjectURL(await r.blob());a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  }catch(e){toast(e.message)}
+};
+let liveSeq=0;
+function resetLive(){liveSeq=0;$('#live-l').innerHTML='';$('#live-n').textContent='';$('#live-t').textContent='正在一条一条改';$('#run-live').hidden=true}
+function liveAction(it){
+  const p=[];
+  if(it.add&&it.add.length)p.push('打上 '+it.add.join('、'));
+  if(it.remove&&it.remove.length)p.push('移除 '+it.remove.join('、'));
+  if(it.remark)p.push('备注 → '+it.remark);
+  return p.join(' · ')||'已更新资料';
+}
+function renderLive(j){
+  const items=(j&&j.live)||[];
+  if(!items.length){$('#run-live').hidden=true;return}
+  const box=$('#run-live'),ul=$('#live-l');
+  box.hidden=false;
+  $('#live-t').textContent=j.status==='running'?'正在一条一条改':'刚才改好的客户';
+  const last=items[items.length-1];
+  const lastId=last.seq||items.length;
+  if(lastId<liveSeq){liveSeq=0;ul.innerHTML=''}
+  const fresh=items.filter((it,idx)=>(it.seq||(idx+1))>liveSeq);
+  if(fresh.length){
+    // 最新的插到顶部，只对新到达的行播放入场动画，避免每 800ms 整表闪烁
+    const frag=document.createDocumentFragment();
+    for(let i=fresh.length-1;i>=0;i--){
+      const it=fresh[i];
+      const who=it.name||it.ext||'（未命名）';
+      const act=liveAction(it);
+      const li=document.createElement('li');
+      li.innerHTML=`<span class="w" title="${esc(who)}">${esc(who)}</span><span class="a" title="${esc(act)}">${esc(act)}</span>`;
+      frag.appendChild(li);
+    }
+    ul.insertBefore(frag,ul.firstChild);
+    while(ul.children.length>60)ul.removeChild(ul.lastChild);
+    liveSeq=lastId;
+  }
+  $('#live-n').textContent=j.total?`最近 ${ul.children.length} 条 · 共 ${fmt(lastId)} / ${fmt(j.total)}`:`已改好 ${fmt(lastId)} 条`;
+}
+async function doTags(names){
+  if(!await ask('新建标签',`会在企业微信标签库里新建 ${names.length} 个标签。建好的标签在后台随时可以改名或删除。`,'建好'))return;
+  resetLive();
+  try{await api('/api/create_tags',{names,confirm:'yes'})}catch(e){toast(e.message);return}
+  let j;try{j=await waitJob($('#run-prog'))}catch(e){return}
+  $('#run-prog').hidden=true;
+  if(j.status==='done'){const r=j.result;toast(r.failed.length?`建好 ${r.made.length} 个，${r.failed.length} 组失败`:`建好了 ${r.made.length} 个标签`);if(r.failed.length)alert(r.failed.map(x=>x.group+'：'+x.text).join('\n'))}
+  else toast(j.msg||'没建成');
+  await refresh();showPlan();
+}
+async function doRun(kind){
+  const n=kind==='pilot'?Math.min(10,PL.rows):PL.rows;
+  const ok=await ask(kind==='pilot'?'试跑 10 条':'全部执行',kind==='pilot'?`会真实修改 ${n} 条客户记录的标签和备注。改完自动核对。`:`会真实修改 ${fmt(n)} 条客户记录的标签和备注。标签打错了之后可以撤销，但请确认试跑结果你满意。`,kind==='pilot'?'开始试跑':'开始执行');
+  if(!ok)return;
+  resetLive();
+  $$('#plan-body .btn').forEach(b=>b.disabled=true);
+  try{await api('/api/run',{kind,confirm:'yes'})}catch(e){toast(e.message);showPlan();return}
+  let j;try{j=await waitJob($('#run-prog'),renderLive)}catch(e){return}
+  await refresh();
+  if(j.status==='done'){toast(`成功 ${j.result.ok}，失败 ${j.result.fail}`);if(kind==='full'){go('report');return}}
+  else toast(j.msg||'执行出错');
+  showPlan();
+}
+
+/* ---------- 4 成果 ---------- */
+function fmtDur(sec){
+  sec=Math.max(0,Math.round(Number(sec)||0));
+  if(sec>=36000)return {n:fmt(Math.round(sec/3600)),u:'小时'};
+  if(sec>=3600)return {n:(sec/3600).toFixed(1).replace(/\.0$/,''),u:'小时'};
+  if(sec>=60)return {n:fmt(Math.round(sec/60)),u:'分钟'};
+  return {n:fmt(Math.max(1,sec)),u:'秒'};
+}
+async function showReport(){
+  RP=await api('/api/report');
+  const has=RP&&RP.run;$('#rp-empty').hidden=!!has;$('#rp-body').hidden=!has;if(!has)return;
+  const r=RP.run,v=r.verify||{},dur=fmtDur(r.seconds);
+  $('#r-ok').textContent=fmt(r.ok);
+  let sub=`写入企业微信用时 ${dur.n} ${dur.u}，完成于 ${r.at}。`;
+  if(!v.checked)sub+='这次没有做回读核对。';
+  else if(v.unread)sub+=`有 ${fmt(v.unread)} 条没能回读核对（${esc(Object.keys(v.why||{}).filter(k=>k.startsWith('读不到')).join('、'))}），这份结果不完整。`;
+  else sub+='每一条都回读核对过。';
+  $('#r-sub').textContent=sub;
+  const sv=RP.save;
+  if(sv&&r.ok>0&&sv.manual_seconds>0){
+    $('#r-save').hidden=false;
+    const mh=fmtDur(sv.manual_seconds),ah=fmtDur(sv.actual_seconds),sh=fmtDur(sv.saved_seconds);
+    $('#r-save-h').textContent=mh.n;$('#r-save-hu').textContent=mh.u;
+    $('#r-save-a').textContent=ah.n;$('#r-save-au').textContent=ah.u;
+    const days=sv.saved_seconds>=28800?`（约 ${(sv.saved_seconds/28800).toFixed(1).replace(/\.0$/,'')} 个工作日）`:'';
+    $('#r-save-d').textContent=`省了约 ${sh.n} ${sh.u}${days}。按每位客户在企微后台手工查找、打标签、改备注平均 ${sv.per_customer} 秒保守估算，只算本次成功写入的 ${fmt(r.ok)} 条。`;
+  }else{$('#r-save').hidden=true}
+  $('#r-abort').hidden=!r.aborted;if(r.aborted)$('#r-abort').textContent='这次执行中途停下了：'+r.aborted+'。已经改过的可以撤销。';
+  const rows=[['计划整理',fmt(r.rows)+' 条'],['成功',fmt(r.ok)+' 条'],['失败',fmt(r.fail)+' 条'],['方案校验没通过',fmt(r.invalid)+' 条'],['回读对不上',fmt(Math.max(0,(v.bad||0)-(v.unread||0)))+' 条'],['没能回读',fmt(v.unread||0)+' 条']];
+  $('#r-acct').innerHTML=rows.map(x=>`<tr><td class="muted">${x[0]}</td><td style="text-align:right;font-family:var(--num)">${x[1]}</td></tr>`).join('');
+  const pool=[['客户总数',fmt(RP.customers)+' 位'],['这次覆盖',fmt(RP.covered)+' 位'],['自动跳过（别打扰）',fmt(RP.excluded)+' 位'],['规则没覆盖',fmt(RP.not_covered)+' 位']];
+  $('#r-pool').innerHTML=pool.map(x=>`<tr><td class="muted">${x[0]}</td><td style="text-align:right;font-family:var(--num)">${x[1]}</td></tr>`).join('');
+  const rb=RP.rollback||{};
+  $('#r-rb').innerHTML=rb.done?`<span class="chip ${rb.done.restored===rb.done.rows?'g':'y'}">已撤销：恢复 ${fmt(rb.done.restored)} 位，未恢复 ${fmt((rb.done.customers||0)-rb.done.restored)} 位</span>${rb.done.company_unrestorable?`<div class="hint" style="margin:8px 0 0">其中 ${fmt(rb.done.company_unrestorable)} 位这次写过「备注公司名」，企业微信读不出它原来是什么，所以这一项没法还原，需要你在企业微信里看一眼。</div>`:''}`
+    :rb.available?'<button class="btn ghost sm" id="btn-rb">撤销这次整理</button><span class="hint" style="margin:0">把标签和备注恢复成执行前的样子</span>':'';
+  if($('#btn-rb'))$('#btn-rb').onclick=doRollback;
+  let left='';
+  if(RP.categories.length)left+=`<div class="card mt"><h3>失败原因</h3><table><tbody>${RP.categories.slice(0,3).map(c=>`<tr><td style="white-space:nowrap">${fmt(c.n)} 条</td><td>${esc(c.text)}</td></tr>`).join('')}</tbody></table></div>`;
+  const todo=[];
+  if(r.fail||r.invalid)todo.push(`${fmt(r.fail+r.invalid)} 条没改成功，清单在 <code>${esc(r.fail_file||'logs/')}</code>`);
+  if(v.bad)todo.push(`${fmt(v.bad)} 条回读核对有问题`);
+  if(RP.not_covered)todo.push(`${fmt(RP.not_covered)} 位客户这次没有被分类规则覆盖`);
+  if(todo.length)left+=`<div class="card mt"><h3>还没做的</h3><div class="ck-d" style="line-height:2">${todo.join('<br>')}</div><div class="say"><span id="say3">把没整理到的客户也处理一下</span><button class="btn ghost sm" data-copy="say3">复制</button></div></div>`;
+  $('#r-left').innerHTML=left;
+  drawShare(r);
+  const u=(S.brand||{}).upsell;
+  if(u&&u.name&&u.url){$('#upsell').hidden=false;$('#u-t').textContent=u.name;$('#u-p').textContent=u.pitch||'';const a=$('#u-a');a.textContent=u.cta||'了解更多';a.href=u.url}
+}
+async function doRollback(){
+  if(!await ask('撤销这次整理','会把这次改过的标签和备注恢复成执行前的样子。恢复不了的部分会如实告诉你。','撤销'))return;
+  try{await api('/api/rollback',{confirm:'yes'})}catch(e){toast(e.message);return}
+  let j;try{j=await waitJob($('#r-prog'))}catch(e){return}
+  $('#r-prog').hidden=true;
+  toast(j.status==='done'?`已恢复 ${fmt(j.result.restored)} 位`:(j.msg||'撤销出错'));
+  await refresh();showReport();
+}
+function drawShare(r){
+  const c=$('#share'),x=c.getContext('2d'),W=c.width,H=c.height,b=S.brand||{};
+  const sans='"PingFang SC","Microsoft YaHei",sans-serif';
+  const p=RP.customers?Math.round(r.ok*100/RP.customers):0;
+  const bp=RP.before&&RP.before.customers?Math.round((RP.before.tagged||0)*100/RP.before.customers):null;
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  x.fillStyle='#787774';x.font=`30px ${sans}`;x.fillText(b.share_line||'用 AI 整理了企业微信里的老客户',72,150);
+  x.fillStyle='#111';x.font='bold 260px Georgia,serif';x.fillText(p+'%',60,440);
+  x.fillStyle='#111';x.font=`500 50px ${sans}`;x.fillText('的老客户，补上了企业标签',72,530);
+  if(bp!==null){x.fillStyle='#787774';x.font=`32px ${sans}`;x.fillText(`整理之前，只有 ${bp}% 有标签`,72,610)}
+  x.fillStyle='#eaeaea';x.fillRect(72,700,W-144,1);
+  x.fillStyle='#1f2937';x.font=`34px ${sans}`;
+  const dur=fmtDur(r.seconds);
+  if(RP.save&&RP.save.manual_seconds>0&&r.ok>0){
+    const man=fmtDur(RP.save.manual_seconds);
+    x.fillText(`用时 ${dur.n} ${dur.u}（手工约 ${man.n} ${man.u}）`,72,790);
+  }else{
+    x.fillText(`用时 ${dur.n} ${dur.u}`,72,790);
+  }
+  x.fillText('没写一行代码',72,850);
+  x.fillStyle='#f7f6f3';x.fillRect(0,H-170,W,170);
+  x.fillStyle='#111';x.font=`600 36px ${sans}`;x.fillText(b.product||'客序',72,H-72);
+  const w=x.measureText(b.product||'客序').width;
+  x.fillStyle='#787774';x.font=`26px ${sans}`;x.fillText(b.url||b.tagline||'',72+w+24,H-72);
+}
+$('#btn-save').onclick=()=>{const a=document.createElement('a');a.download='客户整理成果.png';a.href=$('#share').toDataURL('image/png');a.click()};
+
+/* ---------- 5 确认单 ---------- */
+let WTS=[];
+const WST={pending:'等你确认',running:'正在执行…',done:'已完成',failed:'失败',cancelled:'已取消',expired:'已过期'};
+async function showConfirm(){
+  let r;try{r=await api('/api/writes')}catch(e){$('#writes').innerHTML=`<div class="note r">${esc(e.message)}</div>`;return}
+  WTS=r.tickets||[];
+  if(!WTS.length){$('#writes').innerHTML='<div class="card"><p class="muted" style="margin:0">现在没有要确认的写操作。</p></div>';return}
+  $('#writes').innerHTML=WTS.map(t=>{
+    const cls={pending:'y',running:'',done:'g',failed:'r',cancelled:'',expired:''}[t.status]||'';
+    const lines=(t.lines||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+    const res=(t.result_lines||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+    const err=t.error&&t.status==='failed'?`<div class="note r" style="margin-top:10px">${esc(t.error)}</div>`:'';
+    const btns=t.status==='pending'?`<div class="row mt"><button class="btn" data-wy="${esc(t.id)}">确认执行</button><button class="btn ghost" data-wc="${esc(t.id)}">取消</button></div>`:'';
+    return `<div class="card mt" data-tid="${esc(t.id)}">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(t.title)}</h3><span class="chip ${cls}">${esc(WST[t.status]||t.status)}</span></div>
+      ${t.note?`<p style="margin:10px 0 0">${esc(t.note)}</p>`:''}
+      <ul style="margin:10px 0 0;padding-left:20px;font-size:14px">${lines}</ul>
+      ${t.warn?`<div class="note y" style="margin-top:10px">${esc(t.warn)}</div>`:''}
+      ${res?`<div class="note ${t.status==='failed'?'r':'g'}" style="margin-top:10px"><ul style="margin:0;padding-left:18px">${res}</ul></div>`:''}
+      ${err}${btns}
+      <div class="prog" hidden><div class="tr"><div class="fl"></div></div><div class="tx"><span class="m"></span><span class="c"></span></div></div>
+    </div>`}).join('');
+}
+document.addEventListener('click',async e=>{
+  const y=e.target.closest('[data-wy]');
+  if(y){
+    const id=y.dataset.wy,card=y.closest('[data-tid]');
+    if(!await ask('确认执行这张确认单？','点了之后会立刻写入企业微信。','确认执行'))return;
+    y.disabled=true;
+    const prog=card.querySelector('.prog');prog.hidden=false;prog.classList.add('ind');prog.querySelector('.m').textContent='正在提交…';
+    try{
+      await api('/api/writes/confirm',{id,confirm:'yes'});
+      const r=await waitJob(prog).catch(()=>null);
+      await refresh().catch(()=>{});
+      showConfirm();
+      toast(r&&r.status==='done'?'已执行完成':(r&&r.msg)||'执行失败，看确认单上的说明');
+    }catch(err){toast(err.message);prog.hidden=true;y.disabled=false}
+    return
+  }
+  const c=e.target.closest('[data-wc]');
+  if(c){
+    const id=c.dataset.wc;
+    if(!await ask('取消这张确认单？','取消后这张单子作废，什么都不会写入。','取消确认单'))return;
+    try{await api('/api/writes/cancel',{id});showConfirm();toast('已取消')}catch(err){toast(err.message)}
+  }
+});
+
+/* ---------- 启动 ---------- */
+(async()=>{
+  if(!TOKEN){document.querySelector('main').innerHTML='<div class="empty"><div class="big">请从 AI 给你的链接打开这个页面</div><div>在对话框里说「打开客户整理」，AI 会重新给你链接。</div></div>';return}
+  try{
+    const st=await refresh();
+    loadIp();
+    const want=hp.get('v');
+    const map={connect:'connect',overview:'overview',classify:'overview',plan:'plan',report:'report',confirm:'confirm'};
+    go(want&&map[want]?map[want]:map[st]||'connect');
+    // 刷新页面时后台任务还在跑：接上进度，别让人以为停了
+    const j=await api('/api/job').catch(()=>null);
+    if(j&&j.status==='running'){
+      if(j.kind==='write'){
+        go('confirm');await new Promise(r=>setTimeout(r,600));
+        const r=await waitJob(document.createElement('div')).catch(()=>null);
+        await refresh().catch(()=>{});showConfirm();
+        if(r)toast(r.status==='done'?'刚才的写操作完成了':(r.msg||'刚才的写操作没完成'));
+      }else{
+      const v=j.kind==='pull'?'overview':j.kind==='rollback'?'report':'plan';
+      go(v);await new Promise(r=>setTimeout(r,500));
+      const el=j.kind==='pull'?$('#pull-prog'):j.kind==='rollback'?$('#r-prog'):$('#run-prog');
+      const r=await waitJob(el,(j.kind==='pilot'||j.kind==='full')?renderLive:null).catch(()=>null);
+      await refresh().catch(()=>{});go(v);
+      if(r)toast(r.status==='done'?'刚才的任务完成了':(r.msg||'刚才的任务没完成'));
+      }
+    }
+  }catch(e){document.querySelector('main').innerHTML=`<div class="empty"><div class="big">连不上本机控制台</div><div>${esc(e.message)}。回到对话框说「重新打开客户整理」。</div></div>`}
+  // 方案是 AI 在对话里生成的：停在方案页时定时看一眼，出来了自动显示
+  setInterval(async()=>{if(document.hidden||view!=='plan'||!$('#plan-body').hidden)return;
+    const p=await api('/api/plan').catch(()=>null);if(p&&p.file){await refresh();showPlan()}},4000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "kexu",
+  "owner": {
+    "name": "ikevss"
+  },
+  "description": "客序：把企业微信里的老客户，理出秩序。",
+  "plugins": [
+    {
+      "name": "wecom-crm",
+      "displayName": "客序",
+      "source": "./",
+      "description": "在对话里整理企业微信客户：连接检测、盘点、分类方案、批量打标签和改备注、撤销。只走企业微信官方接口，数据留在本机。"
+    }
+  ]
+}
