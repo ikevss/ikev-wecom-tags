@@ -1,8 +1,8 @@
 {
-  "product": "客序",
+  "product": "ikev企微客户标签助手",
   "tagline": "把企业微信里的老客户，理出秩序",
   "share_line": "用 AI 整理了企业微信里的老客户",
-  "url": "https://github.com/ikevss/kexu",
+  "url": "https://github.com/ikevss/ikev-wecom-tags",
   "upsell": {
     "name": "企微 AI 分身",
     "pitch": "客户已经分好类了。接下来的日常跟进、节日问候、按标签精准群发，可以交给 AI 分身替你做。",

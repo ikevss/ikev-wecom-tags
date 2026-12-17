@@ -830,7 +830,7 @@ def run(box):
     check("网页有确认单页", 'id="v-confirm"' in html and 'id="writes"' in html and 'data-v="confirm"' in html)
     check("网页有品牌页脚（品牌 + GitHub 引导）",
           'class="pfoot"' in html and 'id="pf-star"' in html and '点个 Star' in html and 'id="pf-issues"' in html)
-    check("品牌名进了页面和接口（客序）", "客序" in html and stt.get("brand", {}).get("product") == "客序")
+    check("品牌名进了页面和接口（ikev企微客户标签助手）", "ikev企微客户标签助手" in html and stt.get("brand", {}).get("product") == "ikev企微客户标签助手")
     check("网页不加载任何外部资源",
           not re.search(r'<script[^>]+src=|<link[^>]+href=|@import|<img[^>]+src="http', html))
     check("网页不含 emoji", not re.search(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]", html))

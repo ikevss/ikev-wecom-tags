@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-客序 · 本机控制台
+ikev企微客户标签助手 · 本机控制台
 
 用户不直接运行它。由 AI 在后台启动，自动打开浏览器：
     python 代码/wecom-crm/app/console.py start          # 启动并打开网页（已在跑就只打开）

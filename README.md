@@ -1,4 +1,4 @@
-# 客序（wecom-crm）
+# ikev企微客户标签助手（wecom-crm）
 
 把企业微信里的老客户，理出秩序。
 
@@ -10,14 +10,14 @@
 在 Claude Code 里一行装上：
 
 ```
-/plugin install wecom-crm --marketplace ikevss/kexu
+/plugin install wecom-crm --marketplace ikevss/ikev-wecom-tags
 ```
 
 也可以分两步：
 
 ```
-/plugin marketplace add ikevss/kexu
-/plugin install wecom-crm@kexu
+/plugin marketplace add ikevss/ikev-wecom-tags
+/plugin install wecom-crm@ikev-wecom-tags
 ```
 
 开发时直接从文件夹加载：
