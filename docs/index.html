@@ -4,14 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ikev企微客户标签助手 — 把企业微信里的老客户，理出秩序</title>
-<meta name="description" content="一个 Claude Code 插件：在对话里盘点企业微信里的存量客户，定分类方案，批量打标签、改备注、回读核对、一键撤销。只走官方接口，客户数据留在本机。">
+<meta name="description" content="一个不挑 Agent 的企业微信客户整理技能：在任意支持 SKILL.md 的 Agent 里（Claude Code、Codex、Gemini CLI、WorkBuddy、千问办公、豆包工作…）盘点存量客户，定分类方案，批量打标签、改备注、回读核对、一键撤销。只走官方接口，客户数据留在本机。">
 <link rel="icon" href="icon.png">
 <style>
 :root{
-  --bg:#fff;--fg:#1f2937;--ink:#0f172a;--muted:#566b84;--faint:#64748b;
-  --line:#dbe7f7;--soft:#f3f8ff;--warm:#fff8e8;--accent:#2563eb;--accent-ink:#1d4ed8;--amber:#f59e0b;
+  --bg:#fff;--ink:#111827;--ink-2:#334153;--fg:#1f2937;--muted:#5b6b82;--sub:#475565;
+  --line:#e6ebf3;--line-2:#dbe7f7;--soft:#f7f9fc;--tint:#f3f8ff;
+  --accent:#2563eb;--accent-ink:#1d4ed8;--accent-soft:#eff6ff;--amber:#f59e0b;
   --chip:#e8f0fd;--chip-ink:#3b5b8c;--warn:#b45309;--warn-bg:#fef3c7;
   --ok:#15803d;--ok-bg:#dcfce7;
+  --sh-card:0 1px 1px rgba(0,0,0,.05),0 4px 6px rgba(34,42,53,.04),0 24px 68px rgba(47,48,55,.05),0 2px 3px rgba(0,0,0,.04);
+  --sh-btn:0 0 24px rgba(34,42,53,.06),0 1px 1px rgba(0,0,0,.05),0 0 0 1px rgba(34,42,53,.04),0 0 4px rgba(34,42,53,.08),0 16px 68px rgba(47,48,55,.05),inset 0 1px 0 rgba(255,255,255,.1);
+  --sh-frame:0 2px 6px rgba(15,23,42,.04),0 24px 70px rgba(37,99,235,.10),0 0 0 1px rgba(15,23,42,.02);
   --sans:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
   --mono:"SF Mono","Cascadia Mono",Consolas,monospace;
 }
@@ -19,306 +23,570 @@
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}
 a{color:inherit}
-.wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+img,svg{vertical-align:middle}
+.wrap{max-width:1200px;margin:0 auto;padding:0 28px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 
-/* 顶栏 */
-.nav{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:600;color:var(--ink);text-decoration:none;font-size:16px}
+/* 按钮 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 18px;border-radius:8px;font-size:14px;font-weight:600;line-height:1;text-decoration:none;cursor:pointer;transition:background .18s ease,box-shadow .18s ease,transform .12s ease,color .18s ease}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:linear-gradient(180deg,#2563eb,#1d4ed8);color:#fff;box-shadow:0 1px 2px rgba(29,78,216,.35),0 8px 24px rgba(37,99,235,.24),inset 0 1px 0 rgba(255,255,255,.18)}
+.btn-primary:hover{background:linear-gradient(180deg,#1d4ed8,#1e40af);box-shadow:0 2px 4px rgba(29,78,216,.35),0 10px 28px rgba(37,99,235,.30)}
+.btn-white{background:#fff;color:var(--ink);box-shadow:var(--sh-btn)}
+.btn-white:hover{color:var(--accent-ink);box-shadow:0 0 0 1px rgba(37,99,235,.22),0 10px 28px rgba(37,99,235,.12)}
+.btn-sm{height:34px;padding:0 14px;font-size:13.5px}
+
+/* 顶栏：顶部展开，滚动后收成悬浮胶囊 */
+.navbar{position:fixed;top:0;left:0;right:0;z-index:50;padding:12px 16px 0;transition:padding .28s ease}
+.nav-inner{max-width:1240px;margin:0 auto;height:54px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:8px 16px;border-radius:999px;background:transparent;border:1px solid transparent;transition:max-width .32s ease,background .28s ease,box-shadow .28s ease,border-color .28s ease}
+.navbar.is-stuck{padding-top:14px}
+.navbar.is-stuck .nav-inner{max-width:880px;background:rgba(255,255,255,.84);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-color:rgba(226,232,240,.9);box-shadow:var(--sh-btn)}
+.brand{display:inline-flex;align-items:center;gap:9px;font-weight:600;color:var(--ink);text-decoration:none;font-size:15.5px;line-height:1.4;justify-self:start;white-space:nowrap}
 .brand svg{flex:none}
-.nav ul{display:flex;align-items:center;gap:26px;list-style:none;margin:0;padding:0;font-size:14.5px}
-.nav ul li{display:flex;align-items:center}
-.nav ul a{color:var(--muted);text-decoration:none;line-height:1.4}
-.nav ul a:hover{color:var(--accent-ink)}
-.nav .gh{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:14px;line-height:1.4;text-decoration:none;color:var(--ink)}
-.nav .gh:hover{border-color:var(--accent)}
+.nav-links{display:flex;align-items:center;gap:4px;justify-self:center}
+.nav-links a{color:var(--sub);text-decoration:none;font-size:14px;line-height:1;padding:9px 11px;border-radius:999px;transition:color .18s ease,background .18s ease}
+.nav-links a:hover{color:var(--ink);background:rgba(37,99,235,.07)}
+.nav-actions{display:flex;align-items:center;gap:10px;justify-self:end}
+.nav-actions .gh{display:inline-flex;align-items:center;gap:6px;color:var(--sub);text-decoration:none;font-size:14px;padding:6px 8px;border-radius:8px;transition:color .18s ease}
+.nav-actions .gh:hover{color:var(--ink)}
+.nav-actions .gh svg{flex:none}
 
 /* 首屏 */
-.hero{padding:64px 0 64px;background:var(--soft);border-bottom:1px solid var(--line);overflow:hidden}
-.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:center}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);margin-bottom:22px}
-.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--amber);display:inline-block}
-h1{font-size:44px;line-height:1.22;margin:0 0 20px;font-weight:600;color:var(--ink);text-wrap:balance}
-.lead{font-size:17px;color:var(--muted);margin:0 0 30px;max-width:34em}
-.cmd{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #cfe0f5;border-radius:10px;padding:10px 10px 10px 16px;max-width:560px}
-.cmd code{flex:1;font-family:var(--mono);font-size:14px;color:var(--ink);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
-.cmd code::-webkit-scrollbar{display:none}
-.cmd button{flex:none;border:0;background:var(--accent);color:#fff;border-radius:7px;padding:8px 14px;font:inherit;font-size:13.5px;cursor:pointer;font-family:var(--sans);transition:background .15s ease,transform .1s ease}
-.cmd button:hover{background:var(--accent-ink)}
-.cmd button:active{transform:scale(.97)}
-.cmd button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.hero .meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:20px;font-size:13.5px;color:var(--muted);list-style:none;padding:0}
-.hero .meta li{display:flex;align-items:center;gap:6px}
-.hero .meta svg{flex:none;color:var(--ok)}
+.hero{position:relative;overflow:hidden;padding:148px 0 64px;background:#fff}
+.hero-bg{position:absolute;inset:0;pointer-events:none;overflow:hidden;background:linear-gradient(180deg,#f6faff 0%,rgba(255,255,255,0) 58%),radial-gradient(ellipse 64% 40% at 50% 6%,#e8f1ff 0%,rgba(232,241,255,0) 72%)}
+.hero-dots{position:absolute;left:50%;top:-220px;width:2000px;height:1150px;margin-left:-1000px;transform:rotate(45deg);transform-origin:50% 50%;-webkit-mask-image:radial-gradient(ellipse 52% 50% at 50% 50%,#000 24%,transparent 78%);mask-image:radial-gradient(ellipse 52% 50% at 50% 50%,#000 24%,transparent 78%)}
+.gd{position:absolute;inset:0;display:block}
+.gd-v{background-image:linear-gradient(90deg,rgba(37,99,235,.26) 1px,transparent 1px);background-size:86px 100%;-webkit-mask-image:repeating-linear-gradient(180deg,#000 0 1.5px,transparent 1.5px 6px);mask-image:repeating-linear-gradient(180deg,#000 0 1.5px,transparent 1.5px 6px)}
+.gd-h{background-image:linear-gradient(0deg,rgba(37,99,235,.26) 1px,transparent 1px);background-size:100% 86px;-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 1.5px,transparent 1.5px 6px);mask-image:repeating-linear-gradient(90deg,#000 0 1.5px,transparent 1.5px 6px)}
+.spk{position:absolute;width:120px;height:70px;background-image:radial-gradient(circle,rgba(37,99,235,.55) 1.1px,transparent 1.5px);background-size:9px 9px;-webkit-mask-image:radial-gradient(ellipse at center,#000 0%,transparent 70%);mask-image:radial-gradient(ellipse at center,#000 0%,transparent 70%)}
+.spk1{left:6%;top:190px}
+.spk2{right:5%;top:400px;background-image:radial-gradient(circle,rgba(245,158,11,.6) 1.1px,transparent 1.5px)}
+.hero-bg::after{content:"";position:absolute;left:0;right:0;bottom:0;height:300px;background:linear-gradient(180deg,rgba(255,255,255,0),#fff)}
+.hero-in{position:relative;z-index:1;text-align:center}
+.badge{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-radius:999px;background:#fff;border:1px solid #e2eaf6;box-shadow:0 1px 2px rgba(15,23,42,.04);font-size:13px;line-height:1;color:var(--sub);margin-bottom:26px}
+.badge i{width:7px;height:7px;border-radius:50%;background:var(--amber);display:inline-block}
+h1{font-size:clamp(34px,5.6vw,72px);line-height:1.12;margin:0 auto 22px;font-weight:600;color:var(--ink-2);text-wrap:balance;max-width:15em}
+.lead{font-size:16px;line-height:1.65;color:var(--sub);margin:0 auto 32px;max-width:540px}
+.cta-row{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap}
+.meta{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 22px;margin:20px 0 0;font-size:13.5px;color:var(--muted);list-style:none;padding:0}
+.meta li{display:flex;align-items:center;gap:6px}
+.meta svg{flex:none;color:var(--accent)}
 
-/* 首屏右侧：演示动画 */
-.stage{position:relative;background:#fff;border:1px solid #cfe0f5;border-radius:16px;padding:12px 12px 0;max-width:520px;width:100%;box-shadow:0 1px 0 rgba(37,99,235,.04)}
-.stage canvas{display:block;width:100%;height:auto;border-radius:10px;background:#f6faff}
-.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 4px 0}
-.stage-tag{font-size:11.5px;line-height:1;color:var(--muted)}
-.stage-ctl{display:flex;gap:6px}
-.stage-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;min-width:28px;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);font:inherit;font-size:12px;font-family:var(--sans);cursor:pointer;transition:color .15s ease,border-color .15s ease,background .15s ease}
-.stage-btn:hover{color:var(--accent-ink);border-color:var(--accent)}
-.stage-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.stage-btn[aria-pressed="true"]{color:var(--accent-ink);border-color:#bfdbfe;background:#eff6ff}
-.stage-btn svg{flex:none}
-.stage-cap{margin:0;padding:7px 4px 12px;font-size:13.5px;line-height:1.6;color:var(--muted);min-height:52px;transition:opacity .22s ease}
+/* 首屏下方：演示窗口 */
+.showcase{max-width:1020px;margin:46px auto 0;background:#fff;border:1px solid #e3eaf5;border-radius:24px;padding:8px;box-shadow:var(--sh-frame)}
+.showcase-in{border-radius:16px;overflow:hidden;border:1px solid #e8eef7;background:#fff;display:flex;flex-direction:column}
+.win-bar{position:relative;display:flex;align-items:center;height:38px;padding:0 14px;background:#fff;border-bottom:1px solid #e8eef7}
+.win-dots{display:inline-flex;gap:6px}
+.win-dots i{width:9px;height:9px;border-radius:50%;background:#d9e2ee;display:inline-block}
+.win-title{position:absolute;left:50%;transform:translateX(-50%);font-size:12px;line-height:1;color:var(--muted);white-space:nowrap}
+.showcase-canvas{background:#f6faff;padding:20px 20px 6px;display:flex;justify-content:center}
+.showcase canvas,.stage canvas{display:block;width:100%;max-width:760px;height:auto;border-radius:12px}
+.showcase-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 18px 14px;background:#fff;border-top:1px solid #e8eef7}
+.stage-cap{margin:0;flex:1;min-width:0;font-size:14.5px;line-height:1.6;color:var(--sub);transition:opacity .22s ease}
 .stage-cap.swap{opacity:0}
+.stage-ctl{display:flex;align-items:center;gap:6px;flex:none}
+.stage-tag{font-size:12px;line-height:1;color:var(--muted);margin-right:4px}
+.stage-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:30px;min-width:30px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);font:inherit;font-size:12.5px;font-family:var(--sans);cursor:pointer;transition:color .15s ease,border-color .15s ease,background .15s ease}
+.stage-btn:hover{color:var(--accent-ink);border-color:var(--accent)}
+.stage-btn[aria-pressed="true"]{color:var(--accent-ink);border-color:#bfdbfe;background:var(--accent-soft)}
+.stage-btn svg{flex:none}
 
 /* 通用节 */
-section{padding:76px 0}
-section[id]{scroll-margin-top:64px}
-section + section{border-top:1px solid var(--line)}
-.kicker{font-size:13px;letter-spacing:.06em;color:var(--accent-ink);margin:0 0 8px}
-h2{font-size:29px;line-height:1.3;margin:0 0 12px;font-weight:600;color:var(--ink);text-wrap:balance}
-.sect-lead{color:var(--muted);margin:0 0 36px;max-width:42em}
+section{position:relative;padding:96px 0}
+section[id]{scroll-margin-top:84px}
+.sec-head{text-align:center;max-width:720px;margin:0 auto 54px}
+.kicker{font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--accent-ink);margin:0 0 10px}
+h2{font-size:clamp(26px,2.9vw,36px);line-height:1.28;margin:0 0 12px;font-weight:700;color:#171717;text-wrap:balance}
+.sect-lead{color:var(--muted);margin:0 auto;font-size:16px;line-height:1.65;max-width:34em}
+h3{font-weight:600;color:var(--ink)}
 
-/* 三种乱法 */
-.pains{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.pain{border:1px solid var(--line);border-radius:12px;padding:24px}
-.pain .ic{width:34px;height:34px;border-radius:8px;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--accent);margin-bottom:14px}
-.pain h3{font-size:16.5px;margin:0 0 6px;color:var(--ink);font-weight:600}
-.pain p{margin:0;font-size:14.5px;color:var(--muted)}
+/* 支持的 Agent */
+.agents-sec{padding:68px 0 64px;background:#f8fafc;border-top:1px solid #eef2f7;border-bottom:1px solid #eef2f7}
+.agents-sec .sec-head{margin-bottom:32px}
+.agents-marquee{position:relative;margin:0 -28px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.agents-track{display:flex;width:max-content;animation:agents-marquee 70s linear infinite}
+.agents-marquee:hover .agents-track,.agents-marquee:focus-within .agents-track{animation-play-state:paused}
+.agents-group{display:flex;gap:8px;padding:0 8px 0 0;margin:0;list-style:none}
+.abrand{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;width:144px;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:500;line-height:1.4;color:var(--ink);white-space:nowrap}
+.abrand .am{flex:none;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;color:#111827}
+.abrand .am .lg{display:block;width:20px;height:20px}
+@keyframes agents-marquee{to{transform:translateX(-50%)}}
+.agent-note{margin:22px auto 0;text-align:center;font-size:13px;line-height:1.7;color:var(--muted)}
 
-/* 四步 */
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.step{padding:26px 24px;border-left:1px solid var(--line)}
-.step:first-child{border-left:0}
-.step .n{font-family:Georgia,"Times New Roman",serif;font-size:14px;color:var(--accent);margin-bottom:14px}
-.step h3{font-size:16.5px;margin:0 0 6px;color:var(--ink);font-weight:600}
-.step p{margin:0;font-size:14px;color:var(--muted)}
-.step p code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:4px;color:var(--chip-ink)}
+/* 痛点：错落网格 */
+.bento{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+.bcard{background:#fff;border-radius:16px;box-shadow:var(--sh-card);display:flex;flex-direction:column;overflow:hidden;min-height:420px;transition:transform .25s ease,box-shadow .25s ease}
+.bcard:hover{transform:translateY(-2px)}
+.bcard.b-a,.bcard.b-d{grid-column:span 3}
+.bcard.b-b,.bcard.b-c{grid-column:span 2}
+.b-visual{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:28px 28px 6px;overflow:hidden;position:relative}
+.b-copy{padding:16px 28px 26px}
+.b-copy h3{font-size:16px;line-height:1.45;margin:0 0 6px;color:var(--ink)}
+.b-copy p{margin:0;font-size:15px;line-height:1.65;color:var(--muted);max-width:34em}
 
-/* 能力 */
-.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.feat{border:1px solid var(--line);border-radius:12px;padding:22px 24px;display:flex;gap:14px;align-items:flex-start}
-.feat .ic{flex:none;width:36px;height:36px;border-radius:9px;background:var(--chip);display:flex;align-items:center;justify-content:center;color:var(--accent)}
-.feat h3{font-size:16px;margin:0 0 4px;color:var(--ink);font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.feat h3 code{font-family:var(--mono);font-size:11.5px;font-weight:400;color:var(--chip-ink);background:var(--chip);border-radius:4px;padding:1px 6px}
-.feat p{margin:0;font-size:14px;color:var(--muted)}
+/* 痛点的界面示意小样 */
+.mock{background:#fff;border:1px solid #e3eaf5;border-radius:14px;box-shadow:0 10px 30px rgba(37,99,235,.08),0 1px 2px rgba(15,23,42,.05);font-size:12.5px;color:var(--ink-2);width:100%}
+.mchip{flex:none;display:inline-flex;align-items:center;font-size:11px;line-height:1;padding:4px 8px;border-radius:999px;background:var(--chip);color:var(--chip-ink);font-weight:500}
+.mchip.warn{background:var(--warn-bg);color:var(--warn)}
+.mav{flex:none;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#3b5b8c;background:#dbeafe}
+.mav.a2{background:#e0eaff}.mav.a3{background:#e3edff}.mav.a4{background:#d9e6fb}
+.mav.big{width:38px;height:38px;font-size:15px}
+.mock-list{max-width:420px;padding:10px 12px 12px}
+.ml-head{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 8px}
+.ml-head b{font-size:13px;font-weight:600;color:#0f172a}
+.ml-row{display:flex;align-items:center;gap:8px;border:1px solid #e6edf7;border-radius:10px;padding:8px 10px;margin-top:6px;background:#fff}
+.ml-n{font-weight:600;color:#0f172a;font-size:12.5px;flex:none}
+.ml-r{flex:1;min-width:0;color:var(--faint,#64748b);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mock-contact{max-width:280px;padding:16px 16px 14px}
+.mc-top{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid #eef2f8;margin-bottom:10px}
+.mc-top b{display:block;font-size:14px;color:#0f172a;line-height:1.35}
+.mc-top i{display:block;font-style:normal;font-size:11.5px;color:var(--muted);line-height:1.4}
+.mc-f{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px}
+.mc-f span{width:52px;flex:none;color:var(--muted)}
+.mc-f b{font-weight:600;color:#0f172a}
+.mc-f em{font-style:normal;margin-left:auto;font-size:11px;color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:3px 8px;line-height:1}
+.mc-f .mchip{margin-left:auto}
+.mock-src{max-width:300px;padding:16px}
+.ms-t{font-size:12px;color:var(--muted);margin-bottom:10px}
+.ms-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ms-chips span{font-size:12px;line-height:1;padding:6px 10px;border-radius:8px;background:var(--chip);color:var(--chip-ink);font-weight:500}
+.ms-note{display:flex;align-items:center;gap:6px;margin-top:12px;padding-top:10px;border-top:1px dashed #e2e9f3;font-size:12px;color:var(--sub)}
+.ms-note svg{flex:none;color:var(--accent)}
+.mock-tags{max-width:440px;padding:14px 16px 16px}
+.mt-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mt-head b{font-size:13px;font-weight:600;color:#0f172a}
+.mt-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.mt-col{display:flex;flex-wrap:wrap;gap:5px;align-content:flex-start}
+.mt-col i{font-style:normal;width:100%;font-size:11px;color:var(--muted);margin-bottom:1px}
+.mt-col span{font-size:11px;line-height:1;padding:5px 8px;border-radius:999px;background:var(--chip);color:var(--chip-ink);font-weight:500}
+.mt-col span.hot{background:var(--ok-bg);color:var(--ok)}
+.mt-col span.warm{background:var(--warn-bg);color:var(--warn)}
 
-/* 约束 */
-.guards{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-.guard{border:1px solid var(--line);border-radius:12px;padding:24px}
-.guard h3{font-size:16.5px;margin:0 0 6px;color:var(--ink);font-weight:600;display:flex;gap:10px;align-items:center}
-.guard h3 i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
-.guard p{margin:0;font-size:14.5px;color:var(--muted)}
-.guard p code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:4px;color:var(--chip-ink)}
+/* 四步：浅灰容器 + 白色卡头（同模板价格卡打法） */
+.plans{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.plan{background:var(--soft);border:1px solid #eef2f7;border-radius:24px;padding:14px;display:flex;flex-direction:column}
+.plan-card{background:#fff;border-radius:16px;padding:20px 20px 22px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 0 0 1px rgba(15,23,42,.04)}
+.plan-num{font-family:Georgia,"Times New Roman",serif;font-size:46px;font-weight:600;line-height:1;color:var(--ink);letter-spacing:-.01em}
+.plan-name{font-size:18px;font-weight:600;color:var(--ink);margin-top:10px;line-height:1.35}
+.plan-lead{margin:8px 0 0;font-size:14px;line-height:1.65;color:var(--muted)}
+.ticks{list-style:none;margin:20px 6px 8px;padding:0;display:flex;flex-direction:column;gap:11px;font-size:14px;line-height:1.55;color:#3f4a5c}
+.ticks li{display:flex;align-items:flex-start;gap:9px}
+.ticks svg{flex:none;margin-top:2px}
+
+/* 六个技能 */
+.skills{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.skill{background:#fff;border-radius:16px;box-shadow:var(--sh-card);padding:24px 24px 26px;transition:transform .25s ease,box-shadow .25s ease}
+.skill:hover,.guard:hover{transform:translateY(-2px)}
+.skill .ic{width:40px;height:40px;border-radius:10px;background:var(--accent-soft);display:flex;align-items:center;justify-content:center;color:var(--accent);margin-bottom:16px}
+.skill h3{font-size:16px;margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--ink)}
+.skill h3 code{font-family:var(--mono);font-size:11.5px;font-weight:400;color:var(--chip-ink);background:var(--chip);border-radius:4px;padding:1px 6px;line-height:1.5}
+.skill p{margin:0;font-size:14.5px;line-height:1.65;color:var(--muted)}
+
+/* 两条硬约束 */
+.guards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.guard{background:#fff;border-radius:16px;box-shadow:var(--sh-card);padding:28px 30px;transition:transform .25s ease,box-shadow .25s ease}
+.guard h3{font-size:16.5px;margin:0 0 8px;display:flex;gap:10px;align-items:center;color:var(--ink)}
+.guard h3 i{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;flex:none}
+.guard p{margin:0;font-size:14.5px;line-height:1.7;color:var(--muted)}
+.guard p code,.install-p code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:4px;color:var(--chip-ink)}
 
 /* 安装 */
-.install{background:var(--soft);border-radius:16px;padding:40px 44px;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
-.install h2{margin-bottom:10px}
-.install p{color:var(--muted);margin:0 0 22px;font-size:15px}
-.install .cmd{background:#fff;max-width:none}
-.install .cmd code{white-space:normal;word-break:break-all}
-.install ol{margin:0;padding-left:20px;font-size:14.5px;color:var(--muted)}
-.install ol li{margin-bottom:8px}
-.install ol li b{color:var(--ink);font-weight:600}
-.install ol code{font-family:var(--mono);font-size:12.5px;background:#fff;border:1px solid var(--line);padding:1px 5px;border-radius:4px;color:var(--ink)}
+.install{background:linear-gradient(180deg,#eff6ff 0%,#f8fbff 100%);border:1px solid #dbe7f7;border-radius:28px;padding:46px 50px;display:grid;grid-template-columns:1.06fr .94fr;gap:46px;align-items:center}
+.install .kicker{text-align:left}
+.install h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:10px}
+.install-p{color:var(--sub);margin:0 0 22px;font-size:15px}
+.install-p code{background:#fff}
+.cmd{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #cfe0f5;border-radius:12px;padding:10px 10px 10px 16px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.cmd code{flex:1;min-width:0;font-family:var(--mono);font-size:13.5px;color:var(--ink);white-space:normal;word-break:break-all;line-height:1.6}
+.cmd button{flex:none;border:0;background:linear-gradient(180deg,#2563eb,#1d4ed8);color:#fff;border-radius:8px;padding:9px 15px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;font-family:var(--sans);transition:background .15s ease,transform .1s ease}
+.cmd button:hover{background:linear-gradient(180deg,#1d4ed8,#1e40af)}
+.cmd button:active{transform:scale(.97)}
+.install-cta{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+.install-alt{margin:14px 0 0;font-size:13.5px;line-height:1.7;color:var(--muted)}
+.install-alt code{font-family:var(--mono);font-size:12.5px;background:#fff;border:1px solid #dbe7f7;padding:1px 5px;border-radius:4px;color:var(--chip-ink)}
+.install-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.install-steps li{display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.78);border:1px solid #e3edf9;border-radius:14px;padding:13px 16px;font-size:14.5px;line-height:1.6;color:var(--sub)}
+.install-steps li i{flex:none;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-style:normal;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+.install-steps li b{color:var(--ink);font-weight:600}
 
 /* 问答 */
-.faq{max-width:760px}
-.faq details{border-bottom:1px solid var(--line);padding:18px 0}
+.faq{max-width:800px;margin:0 auto;background:#fff;border-radius:16px;box-shadow:var(--sh-card);padding:6px 28px}
+.faq details{border-bottom:1px solid #edf1f7;padding:20px 0}
+.faq details:last-child{border-bottom:0}
 .faq summary{cursor:pointer;list-style:none;font-weight:600;color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:15.5px}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"+";font-weight:400;font-size:20px;color:var(--muted);line-height:1}
-.faq summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.faq summary::after{content:"+";font-weight:400;font-size:20px;color:var(--muted);line-height:1;flex:none}
 .faq details[open] summary::after{content:"−"}
-.faq details p{margin:10px 0 0;color:var(--muted);font-size:14.5px}
+.faq details p{margin:10px 0 0;color:var(--muted);font-size:14.5px;line-height:1.7;padding-right:28px}
 .faq details p code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:4px;color:var(--chip-ink)}
 
 /* 页脚 */
-footer{border-top:1px solid var(--line);padding:36px 0 44px;font-size:13.5px;color:var(--muted)}
-footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px 28px;align-items:center}
-footer .fb{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:600}
-footer a{color:var(--muted);text-decoration:none}
-footer a:hover{color:var(--ink)}
+.site-foot{border-top:1px solid #edf1f7;padding:68px 0 0;overflow:hidden;background:#fff}
+.foot-top{display:flex;justify-content:space-between;gap:40px;flex-wrap:wrap}
+.foot-brand{max-width:320px}
+.foot-brand .brand{justify-self:auto}
+.foot-tag{margin:14px 0 0;font-size:14px;color:var(--muted)}
+.foot-cp{margin:6px 0 0;font-size:13px;color:var(--faint,#64748b)}
+.foot-cols{display:flex;gap:72px;flex-wrap:wrap}
+.foot-h{margin:0 0 14px;font-size:14px;font-weight:600;color:var(--ink);line-height:1.4}
+.foot-col ul{list-style:none;margin:0;padding:0}
+.foot-col li{margin-bottom:8px}
+.foot-col a{color:var(--muted);text-decoration:none;font-size:14px;line-height:1.6;transition:color .15s ease}
+.foot-col a:hover{color:var(--accent-ink)}
+.foot-mark{margin-top:52px;margin-bottom:-12px;font-weight:800;font-size:clamp(84px,20vw,270px);line-height:.8;letter-spacing:-.02em;text-align:center;white-space:nowrap;user-select:none;color:transparent;background:linear-gradient(180deg,#c9ddf7 0%,#eaf2fd 88%);-webkit-background-clip:text;background-clip:text}
 
-@media(max-width:1000px){
-  .hero{padding:48px 0 52px}
-  .hero .wrap{grid-template-columns:1fr;gap:36px}
-  .stage{max-width:520px;margin:0 auto}
-  h1{font-size:38px}
+@media(max-width:1024px){
+  .plans{grid-template-columns:1fr 1fr}
+  .skills{grid-template-columns:1fr 1fr}
 }
 @media(max-width:900px){
-  .steps{grid-template-columns:1fr 1fr}
-  .step:nth-child(3){border-left:0}
-  .step:nth-child(n+3){border-top:1px solid var(--line)}
-  .feats{grid-template-columns:1fr 1fr}
-  .install{grid-template-columns:1fr;padding:30px 26px}
-  .nav ul li:not(:nth-last-child(-n+2)){display:none}
+  .nav-links{display:none}
+  .bento{grid-template-columns:1fr 1fr}
+  .bcard.b-a,.bcard.b-b,.bcard.b-c,.bcard.b-d{grid-column:auto}
+  .bcard{min-height:380px}
+  .install{grid-template-columns:1fr;padding:34px 28px;gap:28px}
+  .guards{grid-template-columns:1fr}
 }
-@media(max-width:600px){
+@media(max-width:640px){
   .wrap{padding:0 18px}
+  .navbar{padding:10px 10px 0}
+  .nav-inner{padding:8px 10px;gap:8px}
+  .brand{font-size:14.5px;gap:7px}
+  .nav-actions{gap:4px}
+  .nav-actions .gh span{display:none}
+  .hero{padding-top:118px}
   h1{font-size:31px}
-  h2{font-size:24px}
-  section{padding:54px 0}
-  .pains,.feats,.guards{grid-template-columns:1fr}
-  .steps{grid-template-columns:1fr}
-  .step{border-left:0;border-top:1px solid var(--line)}
-  .step:first-child{border-top:0}
-  .cmd{flex-direction:column;align-items:stretch;padding:12px}
-  .cmd code{white-space:normal;word-break:break-all}
-  .brand span{display:none}
+  section{padding:64px 0}
+  .sec-head{margin-bottom:36px}
+  .bento,.skills,.plans{grid-template-columns:1fr}
+  .bcard{min-height:0}
+  .b-visual{padding:22px 18px 4px}
+  .b-copy{padding:14px 22px 22px}
+  .showcase{border-radius:18px;padding:6px;margin-top:34px}
+  .showcase-in{border-radius:13px}
+  .showcase-canvas{padding:12px 10px 4px}
+  .showcase-bar{flex-direction:column;align-items:flex-start;gap:8px;padding:10px 12px 12px}
+  .win-title{font-size:11px}
+  .install{padding:26px 20px;border-radius:22px}
+  .agents-sec{padding:52px 0}
+  .agents-marquee{margin:0 -18px}
+  .abrand{width:128px;height:40px;font-size:13px;gap:7px;padding:0 10px}
+  .faq{padding:2px 18px}
+  .foot-cols{gap:36px}
+  .foot-mark{margin-top:36px}
 }
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .agents-marquee{overflow:visible;-webkit-mask-image:none;mask-image:none}
+  .agents-track{animation:none!important;flex-wrap:wrap;justify-content:center;width:auto;gap:8px}
+  .agents-group{flex-wrap:wrap;justify-content:center;padding:0}
+  .agents-group[aria-hidden="true"]{display:none}
 }
 </style>
 </head>
 <body>
 
-<header class="nav">
-  <div class="wrap">
+<header class="navbar" id="navbar">
+  <div class="nav-inner">
     <a class="brand" href="#top">
       <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="3" width="16" height="5" rx="2.5" fill="#222326"/><rect x="1" y="9" width="11" height="5" rx="2.5" fill="#222326"/><rect x="1" y="15" width="13" height="5" rx="2.5" fill="#222326"/><circle cx="18" cy="17.5" r="2.6" fill="#f38e38"/></svg>
       <span>ikev企微客户标签助手</span>
     </a>
-    <ul>
-      <li><a href="#pain">解决什么</a></li>
-      <li><a href="#how">怎么用</a></li>
-      <li><a href="#can">能做什么</a></li>
-      <li><a href="#install">安装</a></li>
-      <li><a href="https://github.com/ikevss/ikev-wecom-tags" target="_blank" rel="noopener" class="gh">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.35c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.22.82 1.22.82.72 1.22 1.87.87 2.33.67.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.87 3.76-3.66 3.96.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
-        GitHub</a></li>
-    </ul>
+    <nav class="nav-links" aria-label="页内导航">
+      <a href="#pain">解决什么</a>
+      <a href="#how">怎么用</a>
+      <a href="#can">能做什么</a>
+      <a href="#agents">支持 Agent</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="gh" href="https://github.com/ikevss/ikev-wecom-tags" target="_blank" rel="noopener" aria-label="GitHub 仓库（新窗口打开）">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.35c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.22.82 1.22.82.72 1.22 1.87.87 2.33.67.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.87 3.76-3.66 3.96.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="btn btn-primary btn-sm" href="#install">安装使用</a>
+    </div>
   </div>
 </header>
 
 <main id="top">
 <section class="hero">
-  <div class="wrap">
-    <div>
-      <div class="eyebrow"><i></i>Claude Code 插件 · 开源 MIT</div>
-      <h1>把企业微信里的<br>老客户，理出秩序。</h1>
-      <p class="lead">在对话里盘点企微里的存量客户，给 2–3 套分类方案让你拍板，然后在网页上确认，批量打标签、改备注、回读核对，不满意一键撤销。只走企业微信官方接口，客户数据留在自己电脑。</p>
-      <div class="cmd">
-        <code id="cmd1">/plugin install wecom-crm --marketplace ikevss/ikev-wecom-tags</code>
-        <button type="button" data-copy="cmd1">复制</button>
-      </div>
-      <span id="copy-status" class="sr-only" role="status" aria-live="polite"></span>
-      <ul class="meta">
-        <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>只走官方接口</li>
-        <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>不托管账号</li>
-        <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>数据留在本机</li>
-      </ul>
+  <div class="hero-bg" aria-hidden="true"><div class="hero-dots"><i class="gd gd-v"></i><i class="gd gd-h"></i></div><i class="spk spk1"></i><i class="spk spk2"></i></div>
+  <div class="wrap hero-in">
+    <div class="badge"><i></i>通用 Agent 技能 · 开源 MIT</div>
+    <h1>把企业微信里的老客户，<br>理出秩序。</h1>
+    <p class="lead">不挑 Agent：Claude Code、Codex、Gemini CLI，还是 WorkBuddy、千问办公、豆包工作，都能用。说一句话盘点企微里的存量客户，AI 给 2–3 套分类方案让你拍板，在网页上确认后批量打标签、改备注、回读核对，不满意一键撤销。</p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#install">安装使用</a>
+      <a class="btn btn-white" href="#how">看怎么用</a>
     </div>
-    <div class="stage" id="stage">
-      <canvas id="demoCanvas" role="img" aria-label="产品演示动画：企业微信客户名单上的标签和备注被批量整理，先试跑再全部执行，改错可以一键撤销"></canvas>
-      <div class="stage-bar">
-        <span class="stage-tag">示意演示</span>
-        <div class="stage-ctl">
-          <button type="button" class="stage-btn" id="demoPause" aria-label="暂停演示" aria-pressed="false">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="1" fill="currentColor"/><rect x="9.4" y="3" width="2.6" height="10" rx="1" fill="currentColor"/></svg>
-          </button>
-          <button type="button" class="stage-btn" id="demoMusic" aria-label="开启配乐" aria-pressed="false">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 11.2V4.6l6-1.4v6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.4" cy="11.4" r="1.7" fill="currentColor"/><circle cx="10.4" cy="10" r="1.7" fill="currentColor"/></svg>
-            <span>配乐</span>
-          </button>
+    <ul class="meta">
+      <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>不挑 Agent</li>
+      <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>只走官方接口</li>
+      <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>不托管账号</li>
+      <li><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>数据留在本机</li>
+    </ul>
+
+    <div class="showcase" id="stage">
+      <div class="showcase-in">
+        <div class="win-bar" aria-hidden="true">
+          <span class="win-dots"><i></i><i></i><i></i></span>
+          <span class="win-title">客户列表 · 演示动画</span>
+        </div>
+        <div class="showcase-canvas">
+          <canvas id="demoCanvas" role="img" aria-label="产品演示动画：企业微信客户名单上的标签和备注被批量整理，先试跑再全部执行，改错可以一键撤销"></canvas>
+        </div>
+        <div class="showcase-bar">
+          <p class="stage-cap" id="demoCap">企业微信里加了几千位老客户，标签和备注却一片空白。</p>
+          <div class="stage-ctl">
+            <span class="stage-tag">示意演示</span>
+            <button type="button" class="stage-btn" id="demoPause" aria-label="暂停演示" aria-pressed="false">
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="4" y="3" width="2.6" height="10" rx="1" fill="currentColor"/><rect x="9.4" y="3" width="2.6" height="10" rx="1" fill="currentColor"/></svg>
+            </button>
+            <button type="button" class="stage-btn" id="demoMusic" aria-label="开启配乐" aria-pressed="false">
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 11.2V4.6l6-1.4v6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4.4" cy="11.4" r="1.7" fill="currentColor"/><circle cx="10.4" cy="10" r="1.7" fill="currentColor"/></svg>
+              <span>配乐</span>
+            </button>
+          </div>
         </div>
       </div>
-      <p class="stage-cap" id="demoCap">企业微信里加了几千位老客户，标签和备注却一片空白。</p>
     </div>
+  </div>
+</section>
+
+<section id="agents" class="agents-sec">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">不挑 Agent</p>
+      <h2>你手头那款 Agent，就能用</h2>
+      <p class="sect-lead">技能按通用的 SKILL.md 标准写成，脚本和确认网页都在自己电脑上跑，不绑定某一家 Agent。</p>
+    </div>
+    <div class="agents-marquee">
+      <div class="agents-track">
+        <ul class="agents-group">
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path clip-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z" fill="#D97757" fill-rule="evenodd"></path></svg></span><span>Claude Code</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><g clip-path="url(#lobe-icons-work-buddy-0-_R_0_)"><mask height="24" id="lobe-icons-work-buddy-1-_R_0_" maskUnits="userSpaceOnUse" style="mask-type:luminance" width="24" x="0" y="0"><path d="M18.821 0H5.179A5.18 5.18 0 0 0 0 5.179v13.642A5.18 5.18 0 0 0 5.179 24h13.642A5.18 5.18 0 0 0 24 18.821V5.179A5.18 5.18 0 0 0 18.821 0" fill="#fff"></path></mask><g mask="url(#lobe-icons-work-buddy-1-_R_0_)"><path d="M18.821 0H5.179A5.18 5.18 0 0 0 0 5.179v13.642A5.18 5.18 0 0 0 5.179 24h13.642A5.18 5.18 0 0 0 24 18.821V5.179A5.18 5.18 0 0 0 18.821 0" fill="url(#lobe-icons-work-buddy-2-_R_0_)"></path><g filter="url(#lobe-icons-work-buddy-3-_R_0_)"><path d="M18.804 33.894a7.722 7.722 0 1 0 0-15.445 7.722 7.722 0 0 0 0 15.445" fill="#ffe355" fill-opacity=".49"></path></g><path d="M18.456 2.031c.235-.21.25-.219.422-.23.28-.02.535.115.971.512 1.019.925 2.437 2.827 3.318 4.452l.34.63.482.24c.464.235 1.226.715 1.544.973.144.12.165.122.315.064.675-.263 1.642.086 2.495.904.768.736 1.504 1.994 1.786 3.044.041.17.096.533.116.803.064.95-.24 1.708-.827 2.052-.12.069-.128.088-.125.386.027 1.423-.356 2.842-1.126 4.227-.87 1.555-2.418 3.163-4.513 4.679-1.126.819-3.788 2.37-4.991 2.915-2.884 1.298-5.196 1.795-7.204 1.55-1.197-.146-2.553-.613-3.355-1.156-.211-.146-.245-.155-.406-.109-.859.247-1.983-.26-2.938-1.32-.381-.424-.996-1.465-1.196-2.022-.461-1.303-.37-2.48.245-3.182.159-.181.164-.189.129-.493a12 12 0 0 1-.057-1.71l.02-.445-.666-1.18c-1.033-1.838-1.69-3.381-1.943-4.56-.133-.647-.125-.934.039-1.146.1-.128.428-.261.823-.335.994-.174 3.162-.016 5.575.41l.25.044.551-.488c.914-.81 1.522-1.263 2.642-1.962 1.166-.73 2.483-1.33 3.967-1.806l.475-.152.262-.687c.937-2.473 1.896-4.295 2.58-4.902m-7.845 12.67c-1.059.61-1.588.916-1.977 1.259a5.21 5.21 0 0 0-1.494 5.57c.165.491.47 1.02 1.082 2.08.61 1.058.917 1.587 1.26 1.976a5.21 5.21 0 0 0 5.571 1.493c.491-.165 1.02-.471 2.079-1.082l6.09-3.516c1.058-.611 1.587-.916 1.976-1.259a5.21 5.21 0 0 0 1.492-5.572c-.165-.491-.47-1.02-1.082-2.079-.611-1.058-.916-1.588-1.259-1.976a5.21 5.21 0 0 0-5.571-1.493c-.491.165-1.02.47-2.08 1.082z" fill="url(#lobe-icons-work-buddy-4-_R_0_)"></path><path d="M13.882 18.795a1.203 1.203 0 0 0-2.083 1.203l1.295 2.243a1.203 1.203 0 1 0 2.083-1.203zm6.49-3.747a1.203 1.203 0 1 0-2.083 1.203l1.295 2.243a1.203 1.203 0 0 0 2.083-1.203z" fill="#fff"></path></g></g><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-work-buddy-2-_R_0_" x1="12" x2="12" y1="0" y2="24"><stop stop-color="#0ec8a9"></stop><stop offset="1" stop-color="#01c886"></stop></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-work-buddy-4-_R_0_" x1="10.098" x2="21.325" y1="6.802" y2="26.248"><stop stop-color="#fff" stop-opacity=".8"></stop><stop offset=".438" stop-color="#fff"></stop></linearGradient><clipPath id="lobe-icons-work-buddy-0-_R_0_"><path d="M0 0h24v24H0z" fill="#fff"></path></clipPath><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="37.445" id="lobe-icons-work-buddy-3-_R_0_" width="37.446" x=".082" y="7.449"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_726_24" stdDeviation="5.5"></feGaussianBlur></filter></defs></svg></span><span>WorkBuddy</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M19.503 0H4.496A4.496 4.496 0 000 4.496v15.007A4.496 4.496 0 004.496 24h15.007A4.496 4.496 0 0024 19.503V4.496A4.496 4.496 0 0019.503 0z" fill="#fff"></path><path d="M9.064 3.344a4.578 4.578 0 012.285-.312c1 .115 1.891.54 2.673 1.275.01.01.024.017.037.021a.09.09 0 00.043 0 4.55 4.55 0 013.046.275l.047.022.116.057a4.581 4.581 0 012.188 2.399c.209.51.313 1.041.315 1.595a4.24 4.24 0 01-.134 1.223.123.123 0 00.03.115c.594.607.988 1.33 1.183 2.17.289 1.425-.007 2.71-.887 3.854l-.136.166a4.548 4.548 0 01-2.201 1.388.123.123 0 00-.081.076c-.191.551-.383 1.023-.74 1.494-.9 1.187-2.222 1.846-3.711 1.838-1.187-.006-2.239-.44-3.157-1.302a.107.107 0 00-.105-.024c-.388.125-.78.143-1.204.138a4.441 4.441 0 01-1.945-.466 4.544 4.544 0 01-1.61-1.335c-.152-.202-.303-.392-.414-.617a5.81 5.81 0 01-.37-.961 4.582 4.582 0 01-.014-2.298.124.124 0 00.006-.056.085.085 0 00-.027-.048 4.467 4.467 0 01-1.034-1.651 3.896 3.896 0 01-.251-1.192 5.189 5.189 0 01.141-1.6c.337-1.112.982-1.985 1.933-2.618.212-.141.413-.251.601-.33.215-.089.43-.164.646-.227a.098.098 0 00.065-.066 4.51 4.51 0 01.829-1.615 4.535 4.535 0 011.837-1.388zm3.482 10.565a.637.637 0 000 1.272h3.636a.637.637 0 100-1.272h-3.636zM8.462 9.23a.637.637 0 00-1.106.631l1.272 2.224-1.266 2.136a.636.636 0 101.095.649l1.454-2.455a.636.636 0 00.005-.64L8.462 9.23z" fill="url(#lobe-icons-codex-_R_0_)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-codex-_R_0_" x1="12" x2="12" y1="3" y2="21"><stop stop-color="#B1A7FF"></stop><stop offset=".5" stop-color="#7A9DFF"></stop><stop offset="1" stop-color="#3941FF"></stop></linearGradient></defs></svg></span><span>Codex</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M19.713 2.825h-5.907c0-.251-.066-.503-.196-.728L12.819.728A1.46 1.46 0 0 0 11.559 0h-1.58c-.52 0-1 .275-1.26.728l-2.42 4.19a1.45 1.45 0 0 0 0 1.453l.791 1.37c.26.448.74.727 1.26.727h11.36c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-.79-1.37a1.46 1.46 0 0 0-1.26-.728zM.195 9.905l2.951 5.115a1.46 1.46 0 0 0-.531.531l-.791 1.37a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h4.84c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451L5.086 7.083a1.46 1.46 0 0 0-1.26-.728h-1.58c-.52 0-1 .276-1.26.728l-.79 1.37a1.45 1.45 0 0 0 0 1.452m15.888 13.367 2.951-5.115c.217.125.469.196.728.196h1.582c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-2.42-4.191a1.46 1.46 0 0 0-1.259-.728h-1.582c-.52 0-1 .276-1.259.728l-5.678 9.838a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h1.582c.52 0 1-.275 1.26-.728z" fill="#082dff"></path></svg></span><span>千问办公</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M0 4.391A4.391 4.391 0 014.391 0h15.217A4.391 4.391 0 0124 4.391v15.217A4.391 4.391 0 0119.608 24H4.391A4.391 4.391 0 010 19.608V4.391z" fill="url(#lobe-icons-gemini-cli-_R_0_)"></path><path clip-rule="evenodd" d="M19.74 1.444a2.816 2.816 0 012.816 2.816v15.48a2.816 2.816 0 01-2.816 2.816H4.26a2.816 2.816 0 01-2.816-2.816V4.26A2.816 2.816 0 014.26 1.444h15.48zM7.236 8.564l7.752 3.728-7.752 3.727v2.802l9.557-4.596v-3.866L7.236 5.763v2.801z" fill="#1E1E2E" fill-rule="evenodd"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-cli-_R_0_" x1="24" x2="0" y1="6.587" y2="16.494"><stop stop-color="#EE4D5D"></stop><stop offset=".328" stop-color="#B381DD"></stop><stop offset=".476" stop-color="#207CFE"></stop></linearGradient></defs></svg></span><span>Gemini CLI</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M24 20.541H3.428v-3.426H0V3.4h24V20.54zM3.428 17.115h17.144V6.827H3.428v10.288zm8.573-5.196l-2.425 2.424-2.424-2.424 2.424-2.424 2.425 2.424zm6.857-.001l-2.424 2.423-2.425-2.423 2.425-2.425 2.424 2.425z" fill="#32F08C"></path></svg></span><span>TRAE</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M23.376 14.458v-4.056c0-2.304-1.003-4.154-2.748-5.075L11.612.574l-.046.086-.045.086c1.68.886 2.644 2.673 2.644 4.902v4.056a7.928 7.928 0 01-.014.454l-.005.061c-.005.081-.01.164-.018.245a4.897 4.897 0 01-.011.1l-.01.076c-.008.068-.015.135-.025.203l-.018.113-.01.058a9.99 9.99 0 01-.098.513l-.007.03a7.209 7.209 0 01-.074.294l-.024.086c-.027.099-.056.197-.087.296l-.027.085a9.592 9.592 0 01-.111.323l-.033.085-.018.046c-.032.082-.064.166-.098.248-.019.048-.04.096-.061.145l-.007.017a6 6 0 01-.084.187c-.024.056-.05.11-.077.165-.03.061-.058.122-.089.182a9.423 9.423 0 01-.176.332c-.03.056-.062.111-.094.167-.031.053-.062.108-.095.16-.033.055-.066.11-.101.164-.033.053-.065.104-.1.155-.034.055-.07.107-.111.169l-.099.144a15.193 15.193 0 01-.34.457c-.04.05-.08.102-.121.151l-.107.128-.007.008a6.987 6.987 0 01-.262.298l-.149.16-.116.12a9.562 9.562 0 01-.204.198l-.03.03-.072.069a9.05 9.05 0 01-.263.235l-.025.022-.029.026-.042.035a11.7 11.7 0 01-.22.18l-.07.055-.018.013a8.904 8.904 0 01-.194.146c-.029.02-.057.042-.086.063a7.7 7.7 0 01-.22.152l-.057.04a8.865 8.865 0 01-.293.185l-.062.037a10.424 10.424 0 01-.307.173l-.037.02-.196.103-.108.052-.012.006a6.196 6.196 0 01-.315.143c-.065.028-.13.054-.196.08l-.035.014-.086.034c-.07.026-.143.05-.215.075l-.039.014-.064.023a8.056 8.056 0 01-.323.097l-.63.173a7.285 7.285 0 01-.33.08l-.07.015c-.053.012-.104.023-.157.032l-.065.011-.085.015a2.332 2.332 0 01-.194.027l-.085.01a4.715 4.715 0 01-.16.018l-.034.003a4.861 4.861 0 01-.246.016h-.033a2.714 2.714 0 01-.155.005h-.106a3.384 3.384 0 01-.225-.007H4.86l-.15-.012-.066-.006a5.586 5.586 0 01-.187-.02l-.04-.005a5.14 5.14 0 01-.219-.035l-.054-.01a6.943 6.943 0 01-.347-.082l-.03-.008-.038-.01a5.034 5.034 0 01-.269-.086l-.063-.023a4.216 4.216 0 01-.188-.073l-.071-.031-.016-.007a4.959 4.959 0 01-.16-.074l-.026-.013a.164.164 0 00-.014-.007l-.671-.351.486.486h.016l8.995 4.742.093.048.03.014.02.01c.056.026.111.052.169.076l.016.008.073.032.195.076.022.008a.718.718 0 01.03.012l.014.004a4.693 4.693 0 00.323.1l.027.007c.073.02.147.038.22.055l.018.004.027.006.066.013.088.016c.075.014.15.026.226.038l.042.004c.064.009.128.016.193.022l.126.012.06.003.05.002.098.005c.046.002.094.002.14.003h.12c.05 0 .1-.002.161-.005h.033l.07-.004a6.17 6.17 0 00.184-.014l.033-.003a.753.753 0 00.058-.005l.108-.012.081-.01.08-.01.129-.021.082-.014.071-.012c.054-.01.107-.021.16-.033l.066-.013.059-.013c.096-.022.192-.046.287-.073l.63-.172a7.354 7.354 0 00.397-.122l.04-.015c.075-.025.149-.051.222-.078.032-.011.062-.024.093-.037l.03-.012c.067-.027.135-.054.2-.082l.128-.056.195-.09.021-.01.102-.05c.068-.034.135-.069.202-.105l.037-.02.073-.038c.08-.044.16-.092.24-.139l.026-.015a8.086 8.086 0 00.322-.2l.065-.045 1.98.902a1.748 1.748 0 002.472-1.59v-7.33l.004.004z" fill="#2ADB5C"></path><path d="M11.617.576a3.904 3.904 0 00-.093-.047c-.016-.009-.033-.016-.05-.024a5.854 5.854 0 00-.166-.077l-.09-.04a4.094 4.094 0 00-.194-.074c-.017-.006-.035-.015-.053-.02l-.013-.005a5.18 5.18 0 00-.277-.088l-.07-.019a4.034 4.034 0 00-.219-.053c-.015-.003-.03-.008-.044-.012L10.253.1l-.057-.011a5.177 5.177 0 00-.225-.036L9.928.047a5.972 5.972 0 00-.191-.022L9.669.02a1.33 1.33 0 00-.058-.005L9.515.009a4.058 4.058 0 00-.111-.005C9.354 0 9.304 0 9.254 0h-.109c-.052 0-.106.004-.16.004L8.884.01A5.32 5.32 0 008.7.022l-.083.006h-.008c-.05.005-.1.013-.15.019l-.12.014c-.056.008-.112.018-.169.028-.037.006-.074.011-.11.018a7.054 7.054 0 00-.572.133l-.63.172c-.111.031-.22.064-.33.1-.037.011-.072.025-.108.037a12.91 12.91 0 00-.345.126c-.067.027-.133.054-.2.083l-.128.055a11.916 11.916 0 00-.318.15 7.376 7.376 0 00-.311.163c-.082.045-.16.092-.24.14a9.424 9.424 0 00-.35.218l-.016.01-.06.04a9.242 9.242 0 00-.51.37 12.54 12.54 0 00-.315.254l-.043.034-.01.007-.045.041c-.09.078-.18.158-.268.24l-.106.101c-.07.067-.139.135-.207.204l-.056.054-.063.067-.153.164-.12.133-.148.17c-.024.03-.049.057-.073.086l-.043.053a5.96 5.96 0 00-.123.155l-.118.151c-.04.053-.08.106-.118.16l-.075.101-.038.056-.107.155-.11.164a9.91 9.91 0 00-.168.265c-.012.02-.023.043-.037.063a12.43 12.43 0 00-.192.335l-.09.168c-.019.034-.04.07-.057.105-.011.022-.02.043-.032.065l-.092.188-.08.167a19.15 19.15 0 00-.083.192c-.017.038-.035.076-.05.115-.008.016-.014.034-.021.051-.035.083-.067.167-.1.253l-.051.134c-.04.11-.077.22-.113.33l-.02.057c0 .002 0 .005-.002.007l-.008.026c-.032.1-.06.2-.09.301l-.023.089c-.027.1-.052.2-.075.301l-.007.03a7.63 7.63 0 00-.057.267l-.008.048c-.015.074-.026.148-.038.223L.082 8.4c-.011.078-.02.156-.029.234-.006.051-.013.103-.017.154a6.57 6.57 0 00-.02.26c-.003.044-.007.086-.009.13-.004.128-.007.257-.007.386v4.056c0 1.478.42 2.741 1.138 3.692A4.75 4.75 0 002.73 18.67l9.015 4.753c-1.656-.874-2.728-2.685-2.73-5.051v-4.056c0-.13.004-.26.01-.39.002-.043.006-.085.01-.128.005-.088.01-.174.019-.261l.017-.155c.01-.077.018-.155.029-.234l.026-.164c.013-.074.025-.15.039-.223.02-.105.04-.21.064-.313l.008-.031c.023-.1.048-.201.075-.301l.023-.088c.028-.1.058-.202.09-.302l.008-.025.021-.063c.036-.11.073-.22.113-.33l.052-.134c.031-.085.065-.169.1-.253.022-.056.047-.111.07-.166a13.856 13.856 0 01.164-.358c.03-.063.06-.126.092-.188l.088-.172a9.22 9.22 0 01.187-.338l.096-.164c.034-.057.069-.112.104-.168l.1-.159a10.49 10.49 0 01.567-.786l.123-.155.116-.139c.05-.057.098-.115.148-.171a14.092 14.092 0 01.272-.297 9.706 9.706 0 01.432-.425c.088-.083.177-.163.268-.241l.054-.048a10.08 10.08 0 01.553-.435l.092-.068c.075-.053.15-.105.226-.156.019-.013.038-.028.06-.04a9.18 9.18 0 01.362-.227c.08-.047.16-.094.241-.139l.11-.058a7.643 7.643 0 01.521-.256l.126-.056a7.509 7.509 0 01.546-.208l.107-.037c.11-.036.22-.069.33-.1l.63-.172c.095-.026.191-.05.287-.072l.097-.02c.062-.014.125-.029.187-.04l.114-.018c.055-.01.11-.02.166-.028.04-.006.08-.01.12-.014.053-.007.105-.014.157-.019l.083-.006c.061-.005.123-.01.184-.013.034-.003.067-.003.101-.004l.16-.006h.11a3.187 3.187 0 01.261.008l.153.01.067.007c.064.006.128.013.192.022l.043.005a5.232 5.232 0 01.281.047l.141.03c.073.016.146.035.218.053l.07.019c.094.026.187.055.278.087l.067.025a4.326 4.326 0 01.449.19l.143.072L11.617.576z"></path></svg></span><span>Qoder</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M5.31 15.756c.172-3.75 1.883-5.999 2.549-6.739-3.26 2.058-5.425 5.658-6.358 8.308v1.12C1.501 21.513 4.226 24 7.59 24a6.59 6.59 0 002.2-.375c.353-.12.7-.248 1.039-.378.913-.899 1.65-1.91 2.243-2.992-4.877 2.431-7.974.072-7.763-4.5l.002.001z" fill="#1E37FC"></path><path d="M22.57 10.283c-1.212-.901-4.109-2.404-7.397-2.8.295 3.792.093 8.766-2.1 12.773a12.782 12.782 0 01-2.244 2.992c3.764-1.448 6.746-3.457 8.596-5.219 2.82-2.683 3.353-5.178 3.361-6.66a2.737 2.737 0 00-.216-1.084v-.002z" fill="#37E1BE"></path><path d="M14.303 1.867C12.955.7 11.248 0 9.39 0 7.532 0 5.883.677 4.545 1.807 2.791 3.29 1.627 5.557 1.5 8.125v9.201c.932-2.65 3.097-6.25 6.357-8.307.5-.318 1.025-.595 1.569-.829 1.883-.801 3.878-.932 5.746-.706-.222-2.83-.718-5.002-.87-5.617h.001z" fill="#A569FF"></path><path d="M17.305 4.961a199.47 199.47 0 01-1.08-1.094c-.202-.213-.398-.419-.586-.622l-1.333-1.378c.151.615.648 2.786.869 5.617 3.288.395 6.185 1.898 7.396 2.8-1.306-1.275-3.475-3.487-5.266-5.323z" fill="#1E37FC"></path></svg></span><span>豆包工作</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path clip-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z" fill="#D97757" fill-rule="evenodd"></path></svg></span><span>Claude Code</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><g clip-path="url(#lobe-icons-work-buddy-0-_R_0_-b)"><mask height="24" id="lobe-icons-work-buddy-1-_R_0_-b" maskUnits="userSpaceOnUse" style="mask-type:luminance" width="24" x="0" y="0"><path d="M18.821 0H5.179A5.18 5.18 0 0 0 0 5.179v13.642A5.18 5.18 0 0 0 5.179 24h13.642A5.18 5.18 0 0 0 24 18.821V5.179A5.18 5.18 0 0 0 18.821 0" fill="#fff"></path></mask><g mask="url(#lobe-icons-work-buddy-1-_R_0_-b)"><path d="M18.821 0H5.179A5.18 5.18 0 0 0 0 5.179v13.642A5.18 5.18 0 0 0 5.179 24h13.642A5.18 5.18 0 0 0 24 18.821V5.179A5.18 5.18 0 0 0 18.821 0" fill="url(#lobe-icons-work-buddy-2-_R_0_-b)"></path><g filter="url(#lobe-icons-work-buddy-3-_R_0_-b)"><path d="M18.804 33.894a7.722 7.722 0 1 0 0-15.445 7.722 7.722 0 0 0 0 15.445" fill="#ffe355" fill-opacity=".49"></path></g><path d="M18.456 2.031c.235-.21.25-.219.422-.23.28-.02.535.115.971.512 1.019.925 2.437 2.827 3.318 4.452l.34.63.482.24c.464.235 1.226.715 1.544.973.144.12.165.122.315.064.675-.263 1.642.086 2.495.904.768.736 1.504 1.994 1.786 3.044.041.17.096.533.116.803.064.95-.24 1.708-.827 2.052-.12.069-.128.088-.125.386.027 1.423-.356 2.842-1.126 4.227-.87 1.555-2.418 3.163-4.513 4.679-1.126.819-3.788 2.37-4.991 2.915-2.884 1.298-5.196 1.795-7.204 1.55-1.197-.146-2.553-.613-3.355-1.156-.211-.146-.245-.155-.406-.109-.859.247-1.983-.26-2.938-1.32-.381-.424-.996-1.465-1.196-2.022-.461-1.303-.37-2.48.245-3.182.159-.181.164-.189.129-.493a12 12 0 0 1-.057-1.71l.02-.445-.666-1.18c-1.033-1.838-1.69-3.381-1.943-4.56-.133-.647-.125-.934.039-1.146.1-.128.428-.261.823-.335.994-.174 3.162-.016 5.575.41l.25.044.551-.488c.914-.81 1.522-1.263 2.642-1.962 1.166-.73 2.483-1.33 3.967-1.806l.475-.152.262-.687c.937-2.473 1.896-4.295 2.58-4.902m-7.845 12.67c-1.059.61-1.588.916-1.977 1.259a5.21 5.21 0 0 0-1.494 5.57c.165.491.47 1.02 1.082 2.08.61 1.058.917 1.587 1.26 1.976a5.21 5.21 0 0 0 5.571 1.493c.491-.165 1.02-.471 2.079-1.082l6.09-3.516c1.058-.611 1.587-.916 1.976-1.259a5.21 5.21 0 0 0 1.492-5.572c-.165-.491-.47-1.02-1.082-2.079-.611-1.058-.916-1.588-1.259-1.976a5.21 5.21 0 0 0-5.571-1.493c-.491.165-1.02.47-2.08 1.082z" fill="url(#lobe-icons-work-buddy-4-_R_0_-b)"></path><path d="M13.882 18.795a1.203 1.203 0 0 0-2.083 1.203l1.295 2.243a1.203 1.203 0 1 0 2.083-1.203zm6.49-3.747a1.203 1.203 0 1 0-2.083 1.203l1.295 2.243a1.203 1.203 0 0 0 2.083-1.203z" fill="#fff"></path></g></g><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-work-buddy-2-_R_0_-b" x1="12" x2="12" y1="0" y2="24"><stop stop-color="#0ec8a9"></stop><stop offset="1" stop-color="#01c886"></stop></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-work-buddy-4-_R_0_-b" x1="10.098" x2="21.325" y1="6.802" y2="26.248"><stop stop-color="#fff" stop-opacity=".8"></stop><stop offset=".438" stop-color="#fff"></stop></linearGradient><clipPath id="lobe-icons-work-buddy-0-_R_0_-b"><path d="M0 0h24v24H0z" fill="#fff"></path></clipPath><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="37.445" id="lobe-icons-work-buddy-3-_R_0_-b" width="37.446" x=".082" y="7.449"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_726_24" stdDeviation="5.5"></feGaussianBlur></filter></defs></svg></span><span>WorkBuddy</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M19.503 0H4.496A4.496 4.496 0 000 4.496v15.007A4.496 4.496 0 004.496 24h15.007A4.496 4.496 0 0024 19.503V4.496A4.496 4.496 0 0019.503 0z" fill="#fff"></path><path d="M9.064 3.344a4.578 4.578 0 012.285-.312c1 .115 1.891.54 2.673 1.275.01.01.024.017.037.021a.09.09 0 00.043 0 4.55 4.55 0 013.046.275l.047.022.116.057a4.581 4.581 0 012.188 2.399c.209.51.313 1.041.315 1.595a4.24 4.24 0 01-.134 1.223.123.123 0 00.03.115c.594.607.988 1.33 1.183 2.17.289 1.425-.007 2.71-.887 3.854l-.136.166a4.548 4.548 0 01-2.201 1.388.123.123 0 00-.081.076c-.191.551-.383 1.023-.74 1.494-.9 1.187-2.222 1.846-3.711 1.838-1.187-.006-2.239-.44-3.157-1.302a.107.107 0 00-.105-.024c-.388.125-.78.143-1.204.138a4.441 4.441 0 01-1.945-.466 4.544 4.544 0 01-1.61-1.335c-.152-.202-.303-.392-.414-.617a5.81 5.81 0 01-.37-.961 4.582 4.582 0 01-.014-2.298.124.124 0 00.006-.056.085.085 0 00-.027-.048 4.467 4.467 0 01-1.034-1.651 3.896 3.896 0 01-.251-1.192 5.189 5.189 0 01.141-1.6c.337-1.112.982-1.985 1.933-2.618.212-.141.413-.251.601-.33.215-.089.43-.164.646-.227a.098.098 0 00.065-.066 4.51 4.51 0 01.829-1.615 4.535 4.535 0 011.837-1.388zm3.482 10.565a.637.637 0 000 1.272h3.636a.637.637 0 100-1.272h-3.636zM8.462 9.23a.637.637 0 00-1.106.631l1.272 2.224-1.266 2.136a.636.636 0 101.095.649l1.454-2.455a.636.636 0 00.005-.64L8.462 9.23z" fill="url(#lobe-icons-codex-_R_0_-b)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-codex-_R_0_-b" x1="12" x2="12" y1="3" y2="21"><stop stop-color="#B1A7FF"></stop><stop offset=".5" stop-color="#7A9DFF"></stop><stop offset="1" stop-color="#3941FF"></stop></linearGradient></defs></svg></span><span>Codex</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M19.713 2.825h-5.907c0-.251-.066-.503-.196-.728L12.819.728A1.46 1.46 0 0 0 11.559 0h-1.58c-.52 0-1 .275-1.26.728l-2.42 4.19a1.45 1.45 0 0 0 0 1.453l.791 1.37c.26.448.74.727 1.26.727h11.36c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-.79-1.37a1.46 1.46 0 0 0-1.26-.728zM.195 9.905l2.951 5.115a1.46 1.46 0 0 0-.531.531l-.791 1.37a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h4.84c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451L5.086 7.083a1.46 1.46 0 0 0-1.26-.728h-1.58c-.52 0-1 .276-1.26.728l-.79 1.37a1.45 1.45 0 0 0 0 1.452m15.888 13.367 2.951-5.115c.217.125.469.196.728.196h1.582c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-2.42-4.191a1.46 1.46 0 0 0-1.259-.728h-1.582c-.52 0-1 .276-1.259.728l-5.678 9.838a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h1.582c.52 0 1-.275 1.26-.728z" fill="#082dff"></path></svg></span><span>千问办公</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M0 4.391A4.391 4.391 0 014.391 0h15.217A4.391 4.391 0 0124 4.391v15.217A4.391 4.391 0 0119.608 24H4.391A4.391 4.391 0 010 19.608V4.391z" fill="url(#lobe-icons-gemini-cli-_R_0_-b)"></path><path clip-rule="evenodd" d="M19.74 1.444a2.816 2.816 0 012.816 2.816v15.48a2.816 2.816 0 01-2.816 2.816H4.26a2.816 2.816 0 01-2.816-2.816V4.26A2.816 2.816 0 014.26 1.444h15.48zM7.236 8.564l7.752 3.728-7.752 3.727v2.802l9.557-4.596v-3.866L7.236 5.763v2.801z" fill="#1E1E2E" fill-rule="evenodd"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-cli-_R_0_-b" x1="24" x2="0" y1="6.587" y2="16.494"><stop stop-color="#EE4D5D"></stop><stop offset=".328" stop-color="#B381DD"></stop><stop offset=".476" stop-color="#207CFE"></stop></linearGradient></defs></svg></span><span>Gemini CLI</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M24 20.541H3.428v-3.426H0V3.4h24V20.54zM3.428 17.115h17.144V6.827H3.428v10.288zm8.573-5.196l-2.425 2.424-2.424-2.424 2.424-2.424 2.425 2.424zm6.857-.001l-2.424 2.423-2.425-2.423 2.425-2.425 2.424 2.425z" fill="#32F08C"></path></svg></span><span>TRAE</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M23.376 14.458v-4.056c0-2.304-1.003-4.154-2.748-5.075L11.612.574l-.046.086-.045.086c1.68.886 2.644 2.673 2.644 4.902v4.056a7.928 7.928 0 01-.014.454l-.005.061c-.005.081-.01.164-.018.245a4.897 4.897 0 01-.011.1l-.01.076c-.008.068-.015.135-.025.203l-.018.113-.01.058a9.99 9.99 0 01-.098.513l-.007.03a7.209 7.209 0 01-.074.294l-.024.086c-.027.099-.056.197-.087.296l-.027.085a9.592 9.592 0 01-.111.323l-.033.085-.018.046c-.032.082-.064.166-.098.248-.019.048-.04.096-.061.145l-.007.017a6 6 0 01-.084.187c-.024.056-.05.11-.077.165-.03.061-.058.122-.089.182a9.423 9.423 0 01-.176.332c-.03.056-.062.111-.094.167-.031.053-.062.108-.095.16-.033.055-.066.11-.101.164-.033.053-.065.104-.1.155-.034.055-.07.107-.111.169l-.099.144a15.193 15.193 0 01-.34.457c-.04.05-.08.102-.121.151l-.107.128-.007.008a6.987 6.987 0 01-.262.298l-.149.16-.116.12a9.562 9.562 0 01-.204.198l-.03.03-.072.069a9.05 9.05 0 01-.263.235l-.025.022-.029.026-.042.035a11.7 11.7 0 01-.22.18l-.07.055-.018.013a8.904 8.904 0 01-.194.146c-.029.02-.057.042-.086.063a7.7 7.7 0 01-.22.152l-.057.04a8.865 8.865 0 01-.293.185l-.062.037a10.424 10.424 0 01-.307.173l-.037.02-.196.103-.108.052-.012.006a6.196 6.196 0 01-.315.143c-.065.028-.13.054-.196.08l-.035.014-.086.034c-.07.026-.143.05-.215.075l-.039.014-.064.023a8.056 8.056 0 01-.323.097l-.63.173a7.285 7.285 0 01-.33.08l-.07.015c-.053.012-.104.023-.157.032l-.065.011-.085.015a2.332 2.332 0 01-.194.027l-.085.01a4.715 4.715 0 01-.16.018l-.034.003a4.861 4.861 0 01-.246.016h-.033a2.714 2.714 0 01-.155.005h-.106a3.384 3.384 0 01-.225-.007H4.86l-.15-.012-.066-.006a5.586 5.586 0 01-.187-.02l-.04-.005a5.14 5.14 0 01-.219-.035l-.054-.01a6.943 6.943 0 01-.347-.082l-.03-.008-.038-.01a5.034 5.034 0 01-.269-.086l-.063-.023a4.216 4.216 0 01-.188-.073l-.071-.031-.016-.007a4.959 4.959 0 01-.16-.074l-.026-.013a.164.164 0 00-.014-.007l-.671-.351.486.486h.016l8.995 4.742.093.048.03.014.02.01c.056.026.111.052.169.076l.016.008.073.032.195.076.022.008a.718.718 0 01.03.012l.014.004a4.693 4.693 0 00.323.1l.027.007c.073.02.147.038.22.055l.018.004.027.006.066.013.088.016c.075.014.15.026.226.038l.042.004c.064.009.128.016.193.022l.126.012.06.003.05.002.098.005c.046.002.094.002.14.003h.12c.05 0 .1-.002.161-.005h.033l.07-.004a6.17 6.17 0 00.184-.014l.033-.003a.753.753 0 00.058-.005l.108-.012.081-.01.08-.01.129-.021.082-.014.071-.012c.054-.01.107-.021.16-.033l.066-.013.059-.013c.096-.022.192-.046.287-.073l.63-.172a7.354 7.354 0 00.397-.122l.04-.015c.075-.025.149-.051.222-.078.032-.011.062-.024.093-.037l.03-.012c.067-.027.135-.054.2-.082l.128-.056.195-.09.021-.01.102-.05c.068-.034.135-.069.202-.105l.037-.02.073-.038c.08-.044.16-.092.24-.139l.026-.015a8.086 8.086 0 00.322-.2l.065-.045 1.98.902a1.748 1.748 0 002.472-1.59v-7.33l.004.004z" fill="#2ADB5C"></path><path d="M11.617.576a3.904 3.904 0 00-.093-.047c-.016-.009-.033-.016-.05-.024a5.854 5.854 0 00-.166-.077l-.09-.04a4.094 4.094 0 00-.194-.074c-.017-.006-.035-.015-.053-.02l-.013-.005a5.18 5.18 0 00-.277-.088l-.07-.019a4.034 4.034 0 00-.219-.053c-.015-.003-.03-.008-.044-.012L10.253.1l-.057-.011a5.177 5.177 0 00-.225-.036L9.928.047a5.972 5.972 0 00-.191-.022L9.669.02a1.33 1.33 0 00-.058-.005L9.515.009a4.058 4.058 0 00-.111-.005C9.354 0 9.304 0 9.254 0h-.109c-.052 0-.106.004-.16.004L8.884.01A5.32 5.32 0 008.7.022l-.083.006h-.008c-.05.005-.1.013-.15.019l-.12.014c-.056.008-.112.018-.169.028-.037.006-.074.011-.11.018a7.054 7.054 0 00-.572.133l-.63.172c-.111.031-.22.064-.33.1-.037.011-.072.025-.108.037a12.91 12.91 0 00-.345.126c-.067.027-.133.054-.2.083l-.128.055a11.916 11.916 0 00-.318.15 7.376 7.376 0 00-.311.163c-.082.045-.16.092-.24.14a9.424 9.424 0 00-.35.218l-.016.01-.06.04a9.242 9.242 0 00-.51.37 12.54 12.54 0 00-.315.254l-.043.034-.01.007-.045.041c-.09.078-.18.158-.268.24l-.106.101c-.07.067-.139.135-.207.204l-.056.054-.063.067-.153.164-.12.133-.148.17c-.024.03-.049.057-.073.086l-.043.053a5.96 5.96 0 00-.123.155l-.118.151c-.04.053-.08.106-.118.16l-.075.101-.038.056-.107.155-.11.164a9.91 9.91 0 00-.168.265c-.012.02-.023.043-.037.063a12.43 12.43 0 00-.192.335l-.09.168c-.019.034-.04.07-.057.105-.011.022-.02.043-.032.065l-.092.188-.08.167a19.15 19.15 0 00-.083.192c-.017.038-.035.076-.05.115-.008.016-.014.034-.021.051-.035.083-.067.167-.1.253l-.051.134c-.04.11-.077.22-.113.33l-.02.057c0 .002 0 .005-.002.007l-.008.026c-.032.1-.06.2-.09.301l-.023.089c-.027.1-.052.2-.075.301l-.007.03a7.63 7.63 0 00-.057.267l-.008.048c-.015.074-.026.148-.038.223L.082 8.4c-.011.078-.02.156-.029.234-.006.051-.013.103-.017.154a6.57 6.57 0 00-.02.26c-.003.044-.007.086-.009.13-.004.128-.007.257-.007.386v4.056c0 1.478.42 2.741 1.138 3.692A4.75 4.75 0 002.73 18.67l9.015 4.753c-1.656-.874-2.728-2.685-2.73-5.051v-4.056c0-.13.004-.26.01-.39.002-.043.006-.085.01-.128.005-.088.01-.174.019-.261l.017-.155c.01-.077.018-.155.029-.234l.026-.164c.013-.074.025-.15.039-.223.02-.105.04-.21.064-.313l.008-.031c.023-.1.048-.201.075-.301l.023-.088c.028-.1.058-.202.09-.302l.008-.025.021-.063c.036-.11.073-.22.113-.33l.052-.134c.031-.085.065-.169.1-.253.022-.056.047-.111.07-.166a13.856 13.856 0 01.164-.358c.03-.063.06-.126.092-.188l.088-.172a9.22 9.22 0 01.187-.338l.096-.164c.034-.057.069-.112.104-.168l.1-.159a10.49 10.49 0 01.567-.786l.123-.155.116-.139c.05-.057.098-.115.148-.171a14.092 14.092 0 01.272-.297 9.706 9.706 0 01.432-.425c.088-.083.177-.163.268-.241l.054-.048a10.08 10.08 0 01.553-.435l.092-.068c.075-.053.15-.105.226-.156.019-.013.038-.028.06-.04a9.18 9.18 0 01.362-.227c.08-.047.16-.094.241-.139l.11-.058a7.643 7.643 0 01.521-.256l.126-.056a7.509 7.509 0 01.546-.208l.107-.037c.11-.036.22-.069.33-.1l.63-.172c.095-.026.191-.05.287-.072l.097-.02c.062-.014.125-.029.187-.04l.114-.018c.055-.01.11-.02.166-.028.04-.006.08-.01.12-.014.053-.007.105-.014.157-.019l.083-.006c.061-.005.123-.01.184-.013.034-.003.067-.003.101-.004l.16-.006h.11a3.187 3.187 0 01.261.008l.153.01.067.007c.064.006.128.013.192.022l.043.005a5.232 5.232 0 01.281.047l.141.03c.073.016.146.035.218.053l.07.019c.094.026.187.055.278.087l.067.025a4.326 4.326 0 01.449.19l.143.072L11.617.576z"></path></svg></span><span>Qoder</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M5.31 15.756c.172-3.75 1.883-5.999 2.549-6.739-3.26 2.058-5.425 5.658-6.358 8.308v1.12C1.501 21.513 4.226 24 7.59 24a6.59 6.59 0 002.2-.375c.353-.12.7-.248 1.039-.378.913-.899 1.65-1.91 2.243-2.992-4.877 2.431-7.974.072-7.763-4.5l.002.001z" fill="#1E37FC"></path><path d="M22.57 10.283c-1.212-.901-4.109-2.404-7.397-2.8.295 3.792.093 8.766-2.1 12.773a12.782 12.782 0 01-2.244 2.992c3.764-1.448 6.746-3.457 8.596-5.219 2.82-2.683 3.353-5.178 3.361-6.66a2.737 2.737 0 00-.216-1.084v-.002z" fill="#37E1BE"></path><path d="M14.303 1.867C12.955.7 11.248 0 9.39 0 7.532 0 5.883.677 4.545 1.807 2.791 3.29 1.627 5.557 1.5 8.125v9.201c.932-2.65 3.097-6.25 6.357-8.307.5-.318 1.025-.595 1.569-.829 1.883-.801 3.878-.932 5.746-.706-.222-2.83-.718-5.002-.87-5.617h.001z" fill="#A569FF"></path><path d="M17.305 4.961a199.47 199.47 0 01-1.08-1.094c-.202-.213-.398-.419-.586-.622l-1.333-1.378c.151.615.648 2.786.869 5.617 3.288.395 6.185 1.898 7.396 2.8-1.306-1.275-3.475-3.487-5.266-5.323z" fill="#1E37FC"></path></svg></span><span>豆包工作</span></li>
+        </ul>
+        <ul class="agents-group" aria-hidden="true" inert>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path clip-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z" fill="#D97757" fill-rule="evenodd"></path></svg></span><span>Claude Code</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><g clip-path="url(#lobe-icons-work-buddy-0-_R_0_-c)"><mask height="24" id="lobe-icons-work-buddy-1-_R_0_-c" maskUnits="userSpaceOnUse" style="mask-type:luminance" width="24" x="0" y="0"><path d="M18.821 0H5.179A5.18 5.18 0 0 0 0 5.179v13.642A5.18 5.18 0 0 0 5.179 24h13.642A5.18 5.18 0 0 0 24 18.821V5.179A5.18 5.18 0 0 0 18.821 0" fill="#fff"></path></mask><g mask="url(#lobe-icons-work-buddy-1-_R_0_-c)"><path d="M18.821 0H5.179A5.18 5.18 0 0 0 0 5.179v13.642A5.18 5.18 0 0 0 5.179 24h13.642A5.18 5.18 0 0 0 24 18.821V5.179A5.18 5.18 0 0 0 18.821 0" fill="url(#lobe-icons-work-buddy-2-_R_0_-c)"></path><g filter="url(#lobe-icons-work-buddy-3-_R_0_-c)"><path d="M18.804 33.894a7.722 7.722 0 1 0 0-15.445 7.722 7.722 0 0 0 0 15.445" fill="#ffe355" fill-opacity=".49"></path></g><path d="M18.456 2.031c.235-.21.25-.219.422-.23.28-.02.535.115.971.512 1.019.925 2.437 2.827 3.318 4.452l.34.63.482.24c.464.235 1.226.715 1.544.973.144.12.165.122.315.064.675-.263 1.642.086 2.495.904.768.736 1.504 1.994 1.786 3.044.041.17.096.533.116.803.064.95-.24 1.708-.827 2.052-.12.069-.128.088-.125.386.027 1.423-.356 2.842-1.126 4.227-.87 1.555-2.418 3.163-4.513 4.679-1.126.819-3.788 2.37-4.991 2.915-2.884 1.298-5.196 1.795-7.204 1.55-1.197-.146-2.553-.613-3.355-1.156-.211-.146-.245-.155-.406-.109-.859.247-1.983-.26-2.938-1.32-.381-.424-.996-1.465-1.196-2.022-.461-1.303-.37-2.48.245-3.182.159-.181.164-.189.129-.493a12 12 0 0 1-.057-1.71l.02-.445-.666-1.18c-1.033-1.838-1.69-3.381-1.943-4.56-.133-.647-.125-.934.039-1.146.1-.128.428-.261.823-.335.994-.174 3.162-.016 5.575.41l.25.044.551-.488c.914-.81 1.522-1.263 2.642-1.962 1.166-.73 2.483-1.33 3.967-1.806l.475-.152.262-.687c.937-2.473 1.896-4.295 2.58-4.902m-7.845 12.67c-1.059.61-1.588.916-1.977 1.259a5.21 5.21 0 0 0-1.494 5.57c.165.491.47 1.02 1.082 2.08.61 1.058.917 1.587 1.26 1.976a5.21 5.21 0 0 0 5.571 1.493c.491-.165 1.02-.471 2.079-1.082l6.09-3.516c1.058-.611 1.587-.916 1.976-1.259a5.21 5.21 0 0 0 1.492-5.572c-.165-.491-.47-1.02-1.082-2.079-.611-1.058-.916-1.588-1.259-1.976a5.21 5.21 0 0 0-5.571-1.493c-.491.165-1.02.47-2.08 1.082z" fill="url(#lobe-icons-work-buddy-4-_R_0_-c)"></path><path d="M13.882 18.795a1.203 1.203 0 0 0-2.083 1.203l1.295 2.243a1.203 1.203 0 1 0 2.083-1.203zm6.49-3.747a1.203 1.203 0 1 0-2.083 1.203l1.295 2.243a1.203 1.203 0 0 0 2.083-1.203z" fill="#fff"></path></g></g><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-work-buddy-2-_R_0_-c" x1="12" x2="12" y1="0" y2="24"><stop stop-color="#0ec8a9"></stop><stop offset="1" stop-color="#01c886"></stop></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-work-buddy-4-_R_0_-c" x1="10.098" x2="21.325" y1="6.802" y2="26.248"><stop stop-color="#fff" stop-opacity=".8"></stop><stop offset=".438" stop-color="#fff"></stop></linearGradient><clipPath id="lobe-icons-work-buddy-0-_R_0_-c"><path d="M0 0h24v24H0z" fill="#fff"></path></clipPath><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="37.445" id="lobe-icons-work-buddy-3-_R_0_-c" width="37.446" x=".082" y="7.449"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_726_24" stdDeviation="5.5"></feGaussianBlur></filter></defs></svg></span><span>WorkBuddy</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M19.503 0H4.496A4.496 4.496 0 000 4.496v15.007A4.496 4.496 0 004.496 24h15.007A4.496 4.496 0 0024 19.503V4.496A4.496 4.496 0 0019.503 0z" fill="#fff"></path><path d="M9.064 3.344a4.578 4.578 0 012.285-.312c1 .115 1.891.54 2.673 1.275.01.01.024.017.037.021a.09.09 0 00.043 0 4.55 4.55 0 013.046.275l.047.022.116.057a4.581 4.581 0 012.188 2.399c.209.51.313 1.041.315 1.595a4.24 4.24 0 01-.134 1.223.123.123 0 00.03.115c.594.607.988 1.33 1.183 2.17.289 1.425-.007 2.71-.887 3.854l-.136.166a4.548 4.548 0 01-2.201 1.388.123.123 0 00-.081.076c-.191.551-.383 1.023-.74 1.494-.9 1.187-2.222 1.846-3.711 1.838-1.187-.006-2.239-.44-3.157-1.302a.107.107 0 00-.105-.024c-.388.125-.78.143-1.204.138a4.441 4.441 0 01-1.945-.466 4.544 4.544 0 01-1.61-1.335c-.152-.202-.303-.392-.414-.617a5.81 5.81 0 01-.37-.961 4.582 4.582 0 01-.014-2.298.124.124 0 00.006-.056.085.085 0 00-.027-.048 4.467 4.467 0 01-1.034-1.651 3.896 3.896 0 01-.251-1.192 5.189 5.189 0 01.141-1.6c.337-1.112.982-1.985 1.933-2.618.212-.141.413-.251.601-.33.215-.089.43-.164.646-.227a.098.098 0 00.065-.066 4.51 4.51 0 01.829-1.615 4.535 4.535 0 011.837-1.388zm3.482 10.565a.637.637 0 000 1.272h3.636a.637.637 0 100-1.272h-3.636zM8.462 9.23a.637.637 0 00-1.106.631l1.272 2.224-1.266 2.136a.636.636 0 101.095.649l1.454-2.455a.636.636 0 00.005-.64L8.462 9.23z" fill="url(#lobe-icons-codex-_R_0_-c)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-codex-_R_0_-c" x1="12" x2="12" y1="3" y2="21"><stop stop-color="#B1A7FF"></stop><stop offset=".5" stop-color="#7A9DFF"></stop><stop offset="1" stop-color="#3941FF"></stop></linearGradient></defs></svg></span><span>Codex</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M19.713 2.825h-5.907c0-.251-.066-.503-.196-.728L12.819.728A1.46 1.46 0 0 0 11.559 0h-1.58c-.52 0-1 .275-1.26.728l-2.42 4.19a1.45 1.45 0 0 0 0 1.453l.791 1.37c.26.448.74.727 1.26.727h11.36c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-.79-1.37a1.46 1.46 0 0 0-1.26-.728zM.195 9.905l2.951 5.115a1.46 1.46 0 0 0-.531.531l-.791 1.37a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h4.84c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451L5.086 7.083a1.46 1.46 0 0 0-1.26-.728h-1.58c-.52 0-1 .276-1.26.728l-.79 1.37a1.45 1.45 0 0 0 0 1.452m15.888 13.367 2.951-5.115c.217.125.469.196.728.196h1.582c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-2.42-4.191a1.46 1.46 0 0 0-1.259-.728h-1.582c-.52 0-1 .276-1.259.728l-5.678 9.838a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h1.582c.52 0 1-.275 1.26-.728z" fill="#082dff"></path></svg></span><span>千问办公</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M0 4.391A4.391 4.391 0 014.391 0h15.217A4.391 4.391 0 0124 4.391v15.217A4.391 4.391 0 0119.608 24H4.391A4.391 4.391 0 010 19.608V4.391z" fill="url(#lobe-icons-gemini-cli-_R_0_-c)"></path><path clip-rule="evenodd" d="M19.74 1.444a2.816 2.816 0 012.816 2.816v15.48a2.816 2.816 0 01-2.816 2.816H4.26a2.816 2.816 0 01-2.816-2.816V4.26A2.816 2.816 0 014.26 1.444h15.48zM7.236 8.564l7.752 3.728-7.752 3.727v2.802l9.557-4.596v-3.866L7.236 5.763v2.801z" fill="#1E1E2E" fill-rule="evenodd"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-cli-_R_0_-c" x1="24" x2="0" y1="6.587" y2="16.494"><stop stop-color="#EE4D5D"></stop><stop offset=".328" stop-color="#B381DD"></stop><stop offset=".476" stop-color="#207CFE"></stop></linearGradient></defs></svg></span><span>Gemini CLI</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M24 20.541H3.428v-3.426H0V3.4h24V20.54zM3.428 17.115h17.144V6.827H3.428v10.288zm8.573-5.196l-2.425 2.424-2.424-2.424 2.424-2.424 2.425 2.424zm6.857-.001l-2.424 2.423-2.425-2.423 2.425-2.425 2.424 2.425z" fill="#32F08C"></path></svg></span><span>TRAE</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M23.376 14.458v-4.056c0-2.304-1.003-4.154-2.748-5.075L11.612.574l-.046.086-.045.086c1.68.886 2.644 2.673 2.644 4.902v4.056a7.928 7.928 0 01-.014.454l-.005.061c-.005.081-.01.164-.018.245a4.897 4.897 0 01-.011.1l-.01.076c-.008.068-.015.135-.025.203l-.018.113-.01.058a9.99 9.99 0 01-.098.513l-.007.03a7.209 7.209 0 01-.074.294l-.024.086c-.027.099-.056.197-.087.296l-.027.085a9.592 9.592 0 01-.111.323l-.033.085-.018.046c-.032.082-.064.166-.098.248-.019.048-.04.096-.061.145l-.007.017a6 6 0 01-.084.187c-.024.056-.05.11-.077.165-.03.061-.058.122-.089.182a9.423 9.423 0 01-.176.332c-.03.056-.062.111-.094.167-.031.053-.062.108-.095.16-.033.055-.066.11-.101.164-.033.053-.065.104-.1.155-.034.055-.07.107-.111.169l-.099.144a15.193 15.193 0 01-.34.457c-.04.05-.08.102-.121.151l-.107.128-.007.008a6.987 6.987 0 01-.262.298l-.149.16-.116.12a9.562 9.562 0 01-.204.198l-.03.03-.072.069a9.05 9.05 0 01-.263.235l-.025.022-.029.026-.042.035a11.7 11.7 0 01-.22.18l-.07.055-.018.013a8.904 8.904 0 01-.194.146c-.029.02-.057.042-.086.063a7.7 7.7 0 01-.22.152l-.057.04a8.865 8.865 0 01-.293.185l-.062.037a10.424 10.424 0 01-.307.173l-.037.02-.196.103-.108.052-.012.006a6.196 6.196 0 01-.315.143c-.065.028-.13.054-.196.08l-.035.014-.086.034c-.07.026-.143.05-.215.075l-.039.014-.064.023a8.056 8.056 0 01-.323.097l-.63.173a7.285 7.285 0 01-.33.08l-.07.015c-.053.012-.104.023-.157.032l-.065.011-.085.015a2.332 2.332 0 01-.194.027l-.085.01a4.715 4.715 0 01-.16.018l-.034.003a4.861 4.861 0 01-.246.016h-.033a2.714 2.714 0 01-.155.005h-.106a3.384 3.384 0 01-.225-.007H4.86l-.15-.012-.066-.006a5.586 5.586 0 01-.187-.02l-.04-.005a5.14 5.14 0 01-.219-.035l-.054-.01a6.943 6.943 0 01-.347-.082l-.03-.008-.038-.01a5.034 5.034 0 01-.269-.086l-.063-.023a4.216 4.216 0 01-.188-.073l-.071-.031-.016-.007a4.959 4.959 0 01-.16-.074l-.026-.013a.164.164 0 00-.014-.007l-.671-.351.486.486h.016l8.995 4.742.093.048.03.014.02.01c.056.026.111.052.169.076l.016.008.073.032.195.076.022.008a.718.718 0 01.03.012l.014.004a4.693 4.693 0 00.323.1l.027.007c.073.02.147.038.22.055l.018.004.027.006.066.013.088.016c.075.014.15.026.226.038l.042.004c.064.009.128.016.193.022l.126.012.06.003.05.002.098.005c.046.002.094.002.14.003h.12c.05 0 .1-.002.161-.005h.033l.07-.004a6.17 6.17 0 00.184-.014l.033-.003a.753.753 0 00.058-.005l.108-.012.081-.01.08-.01.129-.021.082-.014.071-.012c.054-.01.107-.021.16-.033l.066-.013.059-.013c.096-.022.192-.046.287-.073l.63-.172a7.354 7.354 0 00.397-.122l.04-.015c.075-.025.149-.051.222-.078.032-.011.062-.024.093-.037l.03-.012c.067-.027.135-.054.2-.082l.128-.056.195-.09.021-.01.102-.05c.068-.034.135-.069.202-.105l.037-.02.073-.038c.08-.044.16-.092.24-.139l.026-.015a8.086 8.086 0 00.322-.2l.065-.045 1.98.902a1.748 1.748 0 002.472-1.59v-7.33l.004.004z" fill="#2ADB5C"></path><path d="M11.617.576a3.904 3.904 0 00-.093-.047c-.016-.009-.033-.016-.05-.024a5.854 5.854 0 00-.166-.077l-.09-.04a4.094 4.094 0 00-.194-.074c-.017-.006-.035-.015-.053-.02l-.013-.005a5.18 5.18 0 00-.277-.088l-.07-.019a4.034 4.034 0 00-.219-.053c-.015-.003-.03-.008-.044-.012L10.253.1l-.057-.011a5.177 5.177 0 00-.225-.036L9.928.047a5.972 5.972 0 00-.191-.022L9.669.02a1.33 1.33 0 00-.058-.005L9.515.009a4.058 4.058 0 00-.111-.005C9.354 0 9.304 0 9.254 0h-.109c-.052 0-.106.004-.16.004L8.884.01A5.32 5.32 0 008.7.022l-.083.006h-.008c-.05.005-.1.013-.15.019l-.12.014c-.056.008-.112.018-.169.028-.037.006-.074.011-.11.018a7.054 7.054 0 00-.572.133l-.63.172c-.111.031-.22.064-.33.1-.037.011-.072.025-.108.037a12.91 12.91 0 00-.345.126c-.067.027-.133.054-.2.083l-.128.055a11.916 11.916 0 00-.318.15 7.376 7.376 0 00-.311.163c-.082.045-.16.092-.24.14a9.424 9.424 0 00-.35.218l-.016.01-.06.04a9.242 9.242 0 00-.51.37 12.54 12.54 0 00-.315.254l-.043.034-.01.007-.045.041c-.09.078-.18.158-.268.24l-.106.101c-.07.067-.139.135-.207.204l-.056.054-.063.067-.153.164-.12.133-.148.17c-.024.03-.049.057-.073.086l-.043.053a5.96 5.96 0 00-.123.155l-.118.151c-.04.053-.08.106-.118.16l-.075.101-.038.056-.107.155-.11.164a9.91 9.91 0 00-.168.265c-.012.02-.023.043-.037.063a12.43 12.43 0 00-.192.335l-.09.168c-.019.034-.04.07-.057.105-.011.022-.02.043-.032.065l-.092.188-.08.167a19.15 19.15 0 00-.083.192c-.017.038-.035.076-.05.115-.008.016-.014.034-.021.051-.035.083-.067.167-.1.253l-.051.134c-.04.11-.077.22-.113.33l-.02.057c0 .002 0 .005-.002.007l-.008.026c-.032.1-.06.2-.09.301l-.023.089c-.027.1-.052.2-.075.301l-.007.03a7.63 7.63 0 00-.057.267l-.008.048c-.015.074-.026.148-.038.223L.082 8.4c-.011.078-.02.156-.029.234-.006.051-.013.103-.017.154a6.57 6.57 0 00-.02.26c-.003.044-.007.086-.009.13-.004.128-.007.257-.007.386v4.056c0 1.478.42 2.741 1.138 3.692A4.75 4.75 0 002.73 18.67l9.015 4.753c-1.656-.874-2.728-2.685-2.73-5.051v-4.056c0-.13.004-.26.01-.39.002-.043.006-.085.01-.128.005-.088.01-.174.019-.261l.017-.155c.01-.077.018-.155.029-.234l.026-.164c.013-.074.025-.15.039-.223.02-.105.04-.21.064-.313l.008-.031c.023-.1.048-.201.075-.301l.023-.088c.028-.1.058-.202.09-.302l.008-.025.021-.063c.036-.11.073-.22.113-.33l.052-.134c.031-.085.065-.169.1-.253.022-.056.047-.111.07-.166a13.856 13.856 0 01.164-.358c.03-.063.06-.126.092-.188l.088-.172a9.22 9.22 0 01.187-.338l.096-.164c.034-.057.069-.112.104-.168l.1-.159a10.49 10.49 0 01.567-.786l.123-.155.116-.139c.05-.057.098-.115.148-.171a14.092 14.092 0 01.272-.297 9.706 9.706 0 01.432-.425c.088-.083.177-.163.268-.241l.054-.048a10.08 10.08 0 01.553-.435l.092-.068c.075-.053.15-.105.226-.156.019-.013.038-.028.06-.04a9.18 9.18 0 01.362-.227c.08-.047.16-.094.241-.139l.11-.058a7.643 7.643 0 01.521-.256l.126-.056a7.509 7.509 0 01.546-.208l.107-.037c.11-.036.22-.069.33-.1l.63-.172c.095-.026.191-.05.287-.072l.097-.02c.062-.014.125-.029.187-.04l.114-.018c.055-.01.11-.02.166-.028.04-.006.08-.01.12-.014.053-.007.105-.014.157-.019l.083-.006c.061-.005.123-.01.184-.013.034-.003.067-.003.101-.004l.16-.006h.11a3.187 3.187 0 01.261.008l.153.01.067.007c.064.006.128.013.192.022l.043.005a5.232 5.232 0 01.281.047l.141.03c.073.016.146.035.218.053l.07.019c.094.026.187.055.278.087l.067.025a4.326 4.326 0 01.449.19l.143.072L11.617.576z"></path></svg></span><span>Qoder</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M5.31 15.756c.172-3.75 1.883-5.999 2.549-6.739-3.26 2.058-5.425 5.658-6.358 8.308v1.12C1.501 21.513 4.226 24 7.59 24a6.59 6.59 0 002.2-.375c.353-.12.7-.248 1.039-.378.913-.899 1.65-1.91 2.243-2.992-4.877 2.431-7.974.072-7.763-4.5l.002.001z" fill="#1E37FC"></path><path d="M22.57 10.283c-1.212-.901-4.109-2.404-7.397-2.8.295 3.792.093 8.766-2.1 12.773a12.782 12.782 0 01-2.244 2.992c3.764-1.448 6.746-3.457 8.596-5.219 2.82-2.683 3.353-5.178 3.361-6.66a2.737 2.737 0 00-.216-1.084v-.002z" fill="#37E1BE"></path><path d="M14.303 1.867C12.955.7 11.248 0 9.39 0 7.532 0 5.883.677 4.545 1.807 2.791 3.29 1.627 5.557 1.5 8.125v9.201c.932-2.65 3.097-6.25 6.357-8.307.5-.318 1.025-.595 1.569-.829 1.883-.801 3.878-.932 5.746-.706-.222-2.83-.718-5.002-.87-5.617h.001z" fill="#A569FF"></path><path d="M17.305 4.961a199.47 199.47 0 01-1.08-1.094c-.202-.213-.398-.419-.586-.622l-1.333-1.378c.151.615.648 2.786.869 5.617 3.288.395 6.185 1.898 7.396 2.8-1.306-1.275-3.475-3.487-5.266-5.323z" fill="#1E37FC"></path></svg></span><span>豆包工作</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path clip-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z" fill="#D97757" fill-rule="evenodd"></path></svg></span><span>Claude Code</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><g clip-path="url(#lobe-icons-work-buddy-0-_R_0_-d)"><mask height="24" id="lobe-icons-work-buddy-1-_R_0_-d" maskUnits="userSpaceOnUse" style="mask-type:luminance" width="24" x="0" y="0"><path d="M18.821 0H5.179A5.18 5.18 0 0 0 0 5.179v13.642A5.18 5.18 0 0 0 5.179 24h13.642A5.18 5.18 0 0 0 24 18.821V5.179A5.18 5.18 0 0 0 18.821 0" fill="#fff"></path></mask><g mask="url(#lobe-icons-work-buddy-1-_R_0_-d)"><path d="M18.821 0H5.179A5.18 5.18 0 0 0 0 5.179v13.642A5.18 5.18 0 0 0 5.179 24h13.642A5.18 5.18 0 0 0 24 18.821V5.179A5.18 5.18 0 0 0 18.821 0" fill="url(#lobe-icons-work-buddy-2-_R_0_-d)"></path><g filter="url(#lobe-icons-work-buddy-3-_R_0_-d)"><path d="M18.804 33.894a7.722 7.722 0 1 0 0-15.445 7.722 7.722 0 0 0 0 15.445" fill="#ffe355" fill-opacity=".49"></path></g><path d="M18.456 2.031c.235-.21.25-.219.422-.23.28-.02.535.115.971.512 1.019.925 2.437 2.827 3.318 4.452l.34.63.482.24c.464.235 1.226.715 1.544.973.144.12.165.122.315.064.675-.263 1.642.086 2.495.904.768.736 1.504 1.994 1.786 3.044.041.17.096.533.116.803.064.95-.24 1.708-.827 2.052-.12.069-.128.088-.125.386.027 1.423-.356 2.842-1.126 4.227-.87 1.555-2.418 3.163-4.513 4.679-1.126.819-3.788 2.37-4.991 2.915-2.884 1.298-5.196 1.795-7.204 1.55-1.197-.146-2.553-.613-3.355-1.156-.211-.146-.245-.155-.406-.109-.859.247-1.983-.26-2.938-1.32-.381-.424-.996-1.465-1.196-2.022-.461-1.303-.37-2.48.245-3.182.159-.181.164-.189.129-.493a12 12 0 0 1-.057-1.71l.02-.445-.666-1.18c-1.033-1.838-1.69-3.381-1.943-4.56-.133-.647-.125-.934.039-1.146.1-.128.428-.261.823-.335.994-.174 3.162-.016 5.575.41l.25.044.551-.488c.914-.81 1.522-1.263 2.642-1.962 1.166-.73 2.483-1.33 3.967-1.806l.475-.152.262-.687c.937-2.473 1.896-4.295 2.58-4.902m-7.845 12.67c-1.059.61-1.588.916-1.977 1.259a5.21 5.21 0 0 0-1.494 5.57c.165.491.47 1.02 1.082 2.08.61 1.058.917 1.587 1.26 1.976a5.21 5.21 0 0 0 5.571 1.493c.491-.165 1.02-.471 2.079-1.082l6.09-3.516c1.058-.611 1.587-.916 1.976-1.259a5.21 5.21 0 0 0 1.492-5.572c-.165-.491-.47-1.02-1.082-2.079-.611-1.058-.916-1.588-1.259-1.976a5.21 5.21 0 0 0-5.571-1.493c-.491.165-1.02.47-2.08 1.082z" fill="url(#lobe-icons-work-buddy-4-_R_0_-d)"></path><path d="M13.882 18.795a1.203 1.203 0 0 0-2.083 1.203l1.295 2.243a1.203 1.203 0 1 0 2.083-1.203zm6.49-3.747a1.203 1.203 0 1 0-2.083 1.203l1.295 2.243a1.203 1.203 0 0 0 2.083-1.203z" fill="#fff"></path></g></g><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-work-buddy-2-_R_0_-d" x1="12" x2="12" y1="0" y2="24"><stop stop-color="#0ec8a9"></stop><stop offset="1" stop-color="#01c886"></stop></linearGradient><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-work-buddy-4-_R_0_-d" x1="10.098" x2="21.325" y1="6.802" y2="26.248"><stop stop-color="#fff" stop-opacity=".8"></stop><stop offset=".438" stop-color="#fff"></stop></linearGradient><clipPath id="lobe-icons-work-buddy-0-_R_0_-d"><path d="M0 0h24v24H0z" fill="#fff"></path></clipPath><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="37.445" id="lobe-icons-work-buddy-3-_R_0_-d" width="37.446" x=".082" y="7.449"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_726_24" stdDeviation="5.5"></feGaussianBlur></filter></defs></svg></span><span>WorkBuddy</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M19.503 0H4.496A4.496 4.496 0 000 4.496v15.007A4.496 4.496 0 004.496 24h15.007A4.496 4.496 0 0024 19.503V4.496A4.496 4.496 0 0019.503 0z" fill="#fff"></path><path d="M9.064 3.344a4.578 4.578 0 012.285-.312c1 .115 1.891.54 2.673 1.275.01.01.024.017.037.021a.09.09 0 00.043 0 4.55 4.55 0 013.046.275l.047.022.116.057a4.581 4.581 0 012.188 2.399c.209.51.313 1.041.315 1.595a4.24 4.24 0 01-.134 1.223.123.123 0 00.03.115c.594.607.988 1.33 1.183 2.17.289 1.425-.007 2.71-.887 3.854l-.136.166a4.548 4.548 0 01-2.201 1.388.123.123 0 00-.081.076c-.191.551-.383 1.023-.74 1.494-.9 1.187-2.222 1.846-3.711 1.838-1.187-.006-2.239-.44-3.157-1.302a.107.107 0 00-.105-.024c-.388.125-.78.143-1.204.138a4.441 4.441 0 01-1.945-.466 4.544 4.544 0 01-1.61-1.335c-.152-.202-.303-.392-.414-.617a5.81 5.81 0 01-.37-.961 4.582 4.582 0 01-.014-2.298.124.124 0 00.006-.056.085.085 0 00-.027-.048 4.467 4.467 0 01-1.034-1.651 3.896 3.896 0 01-.251-1.192 5.189 5.189 0 01.141-1.6c.337-1.112.982-1.985 1.933-2.618.212-.141.413-.251.601-.33.215-.089.43-.164.646-.227a.098.098 0 00.065-.066 4.51 4.51 0 01.829-1.615 4.535 4.535 0 011.837-1.388zm3.482 10.565a.637.637 0 000 1.272h3.636a.637.637 0 100-1.272h-3.636zM8.462 9.23a.637.637 0 00-1.106.631l1.272 2.224-1.266 2.136a.636.636 0 101.095.649l1.454-2.455a.636.636 0 00.005-.64L8.462 9.23z" fill="url(#lobe-icons-codex-_R_0_-d)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-codex-_R_0_-d" x1="12" x2="12" y1="3" y2="21"><stop stop-color="#B1A7FF"></stop><stop offset=".5" stop-color="#7A9DFF"></stop><stop offset="1" stop-color="#3941FF"></stop></linearGradient></defs></svg></span><span>Codex</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M19.713 2.825h-5.907c0-.251-.066-.503-.196-.728L12.819.728A1.46 1.46 0 0 0 11.559 0h-1.58c-.52 0-1 .275-1.26.728l-2.42 4.19a1.45 1.45 0 0 0 0 1.453l.791 1.37c.26.448.74.727 1.26.727h11.36c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-.79-1.37a1.46 1.46 0 0 0-1.26-.728zM.195 9.905l2.951 5.115a1.46 1.46 0 0 0-.531.531l-.791 1.37a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h4.84c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451L5.086 7.083a1.46 1.46 0 0 0-1.26-.728h-1.58c-.52 0-1 .276-1.26.728l-.79 1.37a1.45 1.45 0 0 0 0 1.452m15.888 13.367 2.951-5.115c.217.125.469.196.728.196h1.582c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-2.42-4.191a1.46 1.46 0 0 0-1.259-.728h-1.582c-.52 0-1 .276-1.259.728l-5.678 9.838a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h1.582c.52 0 1-.275 1.26-.728z" fill="#082dff"></path></svg></span><span>千问办公</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M0 4.391A4.391 4.391 0 014.391 0h15.217A4.391 4.391 0 0124 4.391v15.217A4.391 4.391 0 0119.608 24H4.391A4.391 4.391 0 010 19.608V4.391z" fill="url(#lobe-icons-gemini-cli-_R_0_-d)"></path><path clip-rule="evenodd" d="M19.74 1.444a2.816 2.816 0 012.816 2.816v15.48a2.816 2.816 0 01-2.816 2.816H4.26a2.816 2.816 0 01-2.816-2.816V4.26A2.816 2.816 0 014.26 1.444h15.48zM7.236 8.564l7.752 3.728-7.752 3.727v2.802l9.557-4.596v-3.866L7.236 5.763v2.801z" fill="#1E1E2E" fill-rule="evenodd"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-cli-_R_0_-d" x1="24" x2="0" y1="6.587" y2="16.494"><stop stop-color="#EE4D5D"></stop><stop offset=".328" stop-color="#B381DD"></stop><stop offset=".476" stop-color="#207CFE"></stop></linearGradient></defs></svg></span><span>Gemini CLI</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M24 20.541H3.428v-3.426H0V3.4h24V20.54zM3.428 17.115h17.144V6.827H3.428v10.288zm8.573-5.196l-2.425 2.424-2.424-2.424 2.424-2.424 2.425 2.424zm6.857-.001l-2.424 2.423-2.425-2.423 2.425-2.425 2.424 2.425z" fill="#32F08C"></path></svg></span><span>TRAE</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M23.376 14.458v-4.056c0-2.304-1.003-4.154-2.748-5.075L11.612.574l-.046.086-.045.086c1.68.886 2.644 2.673 2.644 4.902v4.056a7.928 7.928 0 01-.014.454l-.005.061c-.005.081-.01.164-.018.245a4.897 4.897 0 01-.011.1l-.01.076c-.008.068-.015.135-.025.203l-.018.113-.01.058a9.99 9.99 0 01-.098.513l-.007.03a7.209 7.209 0 01-.074.294l-.024.086c-.027.099-.056.197-.087.296l-.027.085a9.592 9.592 0 01-.111.323l-.033.085-.018.046c-.032.082-.064.166-.098.248-.019.048-.04.096-.061.145l-.007.017a6 6 0 01-.084.187c-.024.056-.05.11-.077.165-.03.061-.058.122-.089.182a9.423 9.423 0 01-.176.332c-.03.056-.062.111-.094.167-.031.053-.062.108-.095.16-.033.055-.066.11-.101.164-.033.053-.065.104-.1.155-.034.055-.07.107-.111.169l-.099.144a15.193 15.193 0 01-.34.457c-.04.05-.08.102-.121.151l-.107.128-.007.008a6.987 6.987 0 01-.262.298l-.149.16-.116.12a9.562 9.562 0 01-.204.198l-.03.03-.072.069a9.05 9.05 0 01-.263.235l-.025.022-.029.026-.042.035a11.7 11.7 0 01-.22.18l-.07.055-.018.013a8.904 8.904 0 01-.194.146c-.029.02-.057.042-.086.063a7.7 7.7 0 01-.22.152l-.057.04a8.865 8.865 0 01-.293.185l-.062.037a10.424 10.424 0 01-.307.173l-.037.02-.196.103-.108.052-.012.006a6.196 6.196 0 01-.315.143c-.065.028-.13.054-.196.08l-.035.014-.086.034c-.07.026-.143.05-.215.075l-.039.014-.064.023a8.056 8.056 0 01-.323.097l-.63.173a7.285 7.285 0 01-.33.08l-.07.015c-.053.012-.104.023-.157.032l-.065.011-.085.015a2.332 2.332 0 01-.194.027l-.085.01a4.715 4.715 0 01-.16.018l-.034.003a4.861 4.861 0 01-.246.016h-.033a2.714 2.714 0 01-.155.005h-.106a3.384 3.384 0 01-.225-.007H4.86l-.15-.012-.066-.006a5.586 5.586 0 01-.187-.02l-.04-.005a5.14 5.14 0 01-.219-.035l-.054-.01a6.943 6.943 0 01-.347-.082l-.03-.008-.038-.01a5.034 5.034 0 01-.269-.086l-.063-.023a4.216 4.216 0 01-.188-.073l-.071-.031-.016-.007a4.959 4.959 0 01-.16-.074l-.026-.013a.164.164 0 00-.014-.007l-.671-.351.486.486h.016l8.995 4.742.093.048.03.014.02.01c.056.026.111.052.169.076l.016.008.073.032.195.076.022.008a.718.718 0 01.03.012l.014.004a4.693 4.693 0 00.323.1l.027.007c.073.02.147.038.22.055l.018.004.027.006.066.013.088.016c.075.014.15.026.226.038l.042.004c.064.009.128.016.193.022l.126.012.06.003.05.002.098.005c.046.002.094.002.14.003h.12c.05 0 .1-.002.161-.005h.033l.07-.004a6.17 6.17 0 00.184-.014l.033-.003a.753.753 0 00.058-.005l.108-.012.081-.01.08-.01.129-.021.082-.014.071-.012c.054-.01.107-.021.16-.033l.066-.013.059-.013c.096-.022.192-.046.287-.073l.63-.172a7.354 7.354 0 00.397-.122l.04-.015c.075-.025.149-.051.222-.078.032-.011.062-.024.093-.037l.03-.012c.067-.027.135-.054.2-.082l.128-.056.195-.09.021-.01.102-.05c.068-.034.135-.069.202-.105l.037-.02.073-.038c.08-.044.16-.092.24-.139l.026-.015a8.086 8.086 0 00.322-.2l.065-.045 1.98.902a1.748 1.748 0 002.472-1.59v-7.33l.004.004z" fill="#2ADB5C"></path><path d="M11.617.576a3.904 3.904 0 00-.093-.047c-.016-.009-.033-.016-.05-.024a5.854 5.854 0 00-.166-.077l-.09-.04a4.094 4.094 0 00-.194-.074c-.017-.006-.035-.015-.053-.02l-.013-.005a5.18 5.18 0 00-.277-.088l-.07-.019a4.034 4.034 0 00-.219-.053c-.015-.003-.03-.008-.044-.012L10.253.1l-.057-.011a5.177 5.177 0 00-.225-.036L9.928.047a5.972 5.972 0 00-.191-.022L9.669.02a1.33 1.33 0 00-.058-.005L9.515.009a4.058 4.058 0 00-.111-.005C9.354 0 9.304 0 9.254 0h-.109c-.052 0-.106.004-.16.004L8.884.01A5.32 5.32 0 008.7.022l-.083.006h-.008c-.05.005-.1.013-.15.019l-.12.014c-.056.008-.112.018-.169.028-.037.006-.074.011-.11.018a7.054 7.054 0 00-.572.133l-.63.172c-.111.031-.22.064-.33.1-.037.011-.072.025-.108.037a12.91 12.91 0 00-.345.126c-.067.027-.133.054-.2.083l-.128.055a11.916 11.916 0 00-.318.15 7.376 7.376 0 00-.311.163c-.082.045-.16.092-.24.14a9.424 9.424 0 00-.35.218l-.016.01-.06.04a9.242 9.242 0 00-.51.37 12.54 12.54 0 00-.315.254l-.043.034-.01.007-.045.041c-.09.078-.18.158-.268.24l-.106.101c-.07.067-.139.135-.207.204l-.056.054-.063.067-.153.164-.12.133-.148.17c-.024.03-.049.057-.073.086l-.043.053a5.96 5.96 0 00-.123.155l-.118.151c-.04.053-.08.106-.118.16l-.075.101-.038.056-.107.155-.11.164a9.91 9.91 0 00-.168.265c-.012.02-.023.043-.037.063a12.43 12.43 0 00-.192.335l-.09.168c-.019.034-.04.07-.057.105-.011.022-.02.043-.032.065l-.092.188-.08.167a19.15 19.15 0 00-.083.192c-.017.038-.035.076-.05.115-.008.016-.014.034-.021.051-.035.083-.067.167-.1.253l-.051.134c-.04.11-.077.22-.113.33l-.02.057c0 .002 0 .005-.002.007l-.008.026c-.032.1-.06.2-.09.301l-.023.089c-.027.1-.052.2-.075.301l-.007.03a7.63 7.63 0 00-.057.267l-.008.048c-.015.074-.026.148-.038.223L.082 8.4c-.011.078-.02.156-.029.234-.006.051-.013.103-.017.154a6.57 6.57 0 00-.02.26c-.003.044-.007.086-.009.13-.004.128-.007.257-.007.386v4.056c0 1.478.42 2.741 1.138 3.692A4.75 4.75 0 002.73 18.67l9.015 4.753c-1.656-.874-2.728-2.685-2.73-5.051v-4.056c0-.13.004-.26.01-.39.002-.043.006-.085.01-.128.005-.088.01-.174.019-.261l.017-.155c.01-.077.018-.155.029-.234l.026-.164c.013-.074.025-.15.039-.223.02-.105.04-.21.064-.313l.008-.031c.023-.1.048-.201.075-.301l.023-.088c.028-.1.058-.202.09-.302l.008-.025.021-.063c.036-.11.073-.22.113-.33l.052-.134c.031-.085.065-.169.1-.253.022-.056.047-.111.07-.166a13.856 13.856 0 01.164-.358c.03-.063.06-.126.092-.188l.088-.172a9.22 9.22 0 01.187-.338l.096-.164c.034-.057.069-.112.104-.168l.1-.159a10.49 10.49 0 01.567-.786l.123-.155.116-.139c.05-.057.098-.115.148-.171a14.092 14.092 0 01.272-.297 9.706 9.706 0 01.432-.425c.088-.083.177-.163.268-.241l.054-.048a10.08 10.08 0 01.553-.435l.092-.068c.075-.053.15-.105.226-.156.019-.013.038-.028.06-.04a9.18 9.18 0 01.362-.227c.08-.047.16-.094.241-.139l.11-.058a7.643 7.643 0 01.521-.256l.126-.056a7.509 7.509 0 01.546-.208l.107-.037c.11-.036.22-.069.33-.1l.63-.172c.095-.026.191-.05.287-.072l.097-.02c.062-.014.125-.029.187-.04l.114-.018c.055-.01.11-.02.166-.028.04-.006.08-.01.12-.014.053-.007.105-.014.157-.019l.083-.006c.061-.005.123-.01.184-.013.034-.003.067-.003.101-.004l.16-.006h.11a3.187 3.187 0 01.261.008l.153.01.067.007c.064.006.128.013.192.022l.043.005a5.232 5.232 0 01.281.047l.141.03c.073.016.146.035.218.053l.07.019c.094.026.187.055.278.087l.067.025a4.326 4.326 0 01.449.19l.143.072L11.617.576z"></path></svg></span><span>Qoder</span></li>
+          <li class="abrand"><span class="am"><svg class="lg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M5.31 15.756c.172-3.75 1.883-5.999 2.549-6.739-3.26 2.058-5.425 5.658-6.358 8.308v1.12C1.501 21.513 4.226 24 7.59 24a6.59 6.59 0 002.2-.375c.353-.12.7-.248 1.039-.378.913-.899 1.65-1.91 2.243-2.992-4.877 2.431-7.974.072-7.763-4.5l.002.001z" fill="#1E37FC"></path><path d="M22.57 10.283c-1.212-.901-4.109-2.404-7.397-2.8.295 3.792.093 8.766-2.1 12.773a12.782 12.782 0 01-2.244 2.992c3.764-1.448 6.746-3.457 8.596-5.219 2.82-2.683 3.353-5.178 3.361-6.66a2.737 2.737 0 00-.216-1.084v-.002z" fill="#37E1BE"></path><path d="M14.303 1.867C12.955.7 11.248 0 9.39 0 7.532 0 5.883.677 4.545 1.807 2.791 3.29 1.627 5.557 1.5 8.125v9.201c.932-2.65 3.097-6.25 6.357-8.307.5-.318 1.025-.595 1.569-.829 1.883-.801 3.878-.932 5.746-.706-.222-2.83-.718-5.002-.87-5.617h.001z" fill="#A569FF"></path><path d="M17.305 4.961a199.47 199.47 0 01-1.08-1.094c-.202-.213-.398-.419-.586-.622l-1.333-1.378c.151.615.648 2.786.869 5.617 3.288.395 6.185 1.898 7.396 2.8-1.306-1.275-3.475-3.487-5.266-5.323z" fill="#1E37FC"></path></svg></span><span>豆包工作</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="agent-note">以及 Cursor、GitHub Copilot、OpenCode 等支持 SKILL.md 的 Agent；技能目录对上就能用。</p>
   </div>
 </section>
 
 <section id="pain">
   <div class="wrap">
-    <p class="kicker">为什么需要它</p>
-    <h2>加了几千个好友，却等于没有整理</h2>
-    <p class="sect-lead">老客户名单的乱，通常就这三种。手工一个个翻，翻到一半就放弃了。</p>
-    <div class="pains">
-      <div class="pain">
-        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 5h14M3 10h9M3 15h5"/></svg></div>
-        <h3>没标签，分不清谁是谁</h3>
-        <p>客户大多是微信好友，企微里拿不到公司和职位；一大半人一个企业标签都没有。</p>
-      </div>
-      <div class="pain">
-        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4h12v9H9l-4 3v-3H4z"/></svg></div>
-        <h3>备注就是昵称</h3>
-        <p>点开备注和昵称一字不差，看着眼熟，想不起是谁、哪家的、怎么认识的。</p>
-      </div>
-      <div class="pain">
-        <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg></div>
-        <h3>现成的信息没被用起来</h3>
-        <p>「怎么加进来的」这类字段其实是齐的，足够分出好几类，只是没人动手。</p>
-      </div>
+    <div class="sec-head">
+      <p class="kicker">为什么需要它</p>
+      <h2>加了几千个好友，却等于没有整理</h2>
+      <p class="sect-lead">老客户名单的乱，通常就这三种。手工一个个翻，翻到一半就放弃了。</p>
+    </div>
+    <div class="bento">
+      <article class="bcard b-a">
+        <div class="b-visual">
+          <div class="mock mock-list" aria-hidden="true">
+            <div class="ml-head"><b>客户</b><span class="mchip warn">1,086 人还没有标签</span></div>
+            <div class="ml-row"><span class="mav">阿</span><span class="ml-n">阿杰</span><span class="ml-r">备注：就是昵称</span><span class="mchip">无标签</span></div>
+            <div class="ml-row"><span class="mav a2">小</span><span class="ml-n">小雪</span><span class="ml-r">备注：就是昵称</span><span class="mchip">无标签</span></div>
+            <div class="ml-row"><span class="mav a3">老</span><span class="ml-n">老陈</span><span class="ml-r">备注：就是昵称</span><span class="mchip">无标签</span></div>
+            <div class="ml-row"><span class="mav a4">K</span><span class="ml-n">Kevin</span><span class="ml-r">备注：就是昵称</span><span class="mchip">无标签</span></div>
+            <div class="ml-row"><span class="mav">周</span><span class="ml-n">周周</span><span class="ml-r">备注：就是昵称</span><span class="mchip">无标签</span></div>
+          </div>
+        </div>
+        <div class="b-copy">
+          <h3>没标签，分不清谁是谁</h3>
+          <p>客户大多是微信好友，企微里拿不到公司和职位；一大半人一个企业标签都没有。</p>
+        </div>
+      </article>
+
+      <article class="bcard b-b">
+        <div class="b-visual">
+          <div class="mock mock-contact" aria-hidden="true">
+            <div class="mc-top"><span class="mav big a2">雪</span><div><b>小雪</b><i>微信好友</i></div></div>
+            <div class="mc-f"><span>昵称</span><b>小雪</b></div>
+            <div class="mc-f"><span>备注</span><b>小雪</b><em>一字不差</em></div>
+            <div class="mc-f"><span>企业标签</span><span class="mchip">无标签</span></div>
+          </div>
+        </div>
+        <div class="b-copy">
+          <h3>备注就是昵称</h3>
+          <p>点开备注和昵称一字不差，看着眼熟，想不起是谁、哪家的、怎么认识的。</p>
+        </div>
+      </article>
+
+      <article class="bcard b-c">
+        <div class="b-visual">
+          <div class="mock mock-src" aria-hidden="true">
+            <div class="ms-t">添加渠道</div>
+            <div class="ms-chips"><span>官网</span><span>转介绍</span><span>展会</span><span>公众号</span></div>
+            <div class="ms-note"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="currentColor"/><path d="M4.6 8.2 7 10.6 11.4 5.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>字段是齐的，足够分出好几类</div>
+          </div>
+        </div>
+        <div class="b-copy">
+          <h3>现成的信息没被用起来</h3>
+          <p>「怎么加进来的」这类字段其实是齐的，足够分出好几类，只是没人动手。</p>
+        </div>
+      </article>
+
+      <article class="bcard b-d">
+        <div class="b-visual">
+          <div class="mock mock-tags" aria-hidden="true">
+            <div class="mt-head"><b>标签分组</b><span class="mchip">按你拍板的分法</span></div>
+            <div class="mt-cols">
+              <div class="mt-col"><i>来源</i><span>官网</span><span>转介绍</span><span>展会</span><span>公众号</span></div>
+              <div class="mt-col"><i>意向</i><span class="hot">已签约</span><span class="warm">重点跟进</span><span>待跟进</span></div>
+              <div class="mt-col"><i>地区</i><span>华东</span><span>华南</span><span>华北</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="b-copy">
+          <h3>分法由你拍板，改错一键撤销</h3>
+          <p>AI 先给 2–3 套分法讲清后果，你选定后在网页上点确认；结果不满意，一键撤销恢复原样。</p>
+        </div>
+      </article>
     </div>
   </div>
 </section>
 
 <section id="how">
   <div class="wrap">
-    <p class="kicker">怎么用</p>
-    <h2>四步，全程你说了算</h2>
-    <p class="sect-lead">判断和追问在对话里完成；填凭证、点确认这些关键动作在你自己电脑的网页上完成。</p>
-    <div class="steps">
-      <div class="step">
-        <div class="n">01</div>
-        <h3>连接</h3>
-        <p>在本机网页里填企业 ID 和自建应用的 Secret，凭证只存在这台电脑。附 10 张后台截图，一步步照着点。</p>
-      </div>
-      <div class="step">
-        <div class="n">02</div>
-        <h3>盘点</h3>
-        <p>读回客户、标签、客户群和来源，先看一眼全貌：多少人、标签覆盖率多少、哪些字段能用。</p>
-      </div>
-      <div class="step">
-        <div class="n">03</div>
-        <h3>问诊定方案</h3>
-        <p>AI 先问几个业务问题，不猜；再给 2–3 套分类分法，讲清各自后果，由你拍板。</p>
-      </div>
-      <div class="step">
-        <div class="n">04</div>
-        <h3>确认执行</h3>
-        <p>在网页点确认，先试跑 10 条；确认无误再全量执行。做完回读核对，结果可一键撤销。</p>
-      </div>
+    <div class="sec-head">
+      <p class="kicker">怎么用</p>
+      <h2>四步，全程你说了算</h2>
+      <p class="sect-lead">判断和追问在对话里完成；填凭证、点确认这些关键动作在你自己电脑的网页上完成。</p>
+    </div>
+    <div class="plans">
+      <article class="plan">
+        <div class="plan-card">
+          <div class="plan-num">01</div>
+          <div class="plan-name">连接</div>
+          <p class="plan-lead">在本机网页里填企业 ID 和自建应用的 Secret。</p>
+        </div>
+        <ul class="ticks">
+          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2563eb"/><path d="M4.6 8.2 7 10.6 11.4 5.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>凭证只存在这台电脑</li>
+          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2563eb"/><path d="M4.6 8.2 7 10.6 11.4 5.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>附 10 张后台截图，一步步照着点</li>
+        </ul>
+      </article>
+      <article class="plan">
+        <div class="plan-card">
+          <div class="plan-num">02</div>
+          <div class="plan-name">盘点</div>
+          <p class="plan-lead">读回客户、标签、客户群和来源，先看一眼全貌。</p>
+        </div>
+        <ul class="ticks">
+          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2563eb"/><path d="M4.6 8.2 7 10.6 11.4 5.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>多少人</li>
+          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2563eb"/><path d="M4.6 8.2 7 10.6 11.4 5.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>标签覆盖率多少</li>
+          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2563eb"/><path d="M4.6 8.2 7 10.6 11.4 5.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>哪些字段能用</li>
+        </ul>
+      </article>
+      <article class="plan">
+        <div class="plan-card">
+          <div class="plan-num">03</div>
+          <div class="plan-name">问诊定方案</div>
+          <p class="plan-lead">AI 先问几个业务问题，不猜。</p>
+        </div>
+        <ul class="ticks">
+          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2563eb"/><path d="M4.6 8.2 7 10.6 11.4 5.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>给 2–3 套分类分法</li>
+          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2563eb"/><path d="M4.6 8.2 7 10.6 11.4 5.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>讲清各自后果，由你拍板</li>
+        </ul>
+      </article>
+      <article class="plan">
+        <div class="plan-card">
+          <div class="plan-num">04</div>
+          <div class="plan-name">确认执行</div>
+          <p class="plan-lead">在网页点确认，先试跑 10 条；确认无误再全量执行。</p>
+        </div>
+        <ul class="ticks">
+          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2563eb"/><path d="M4.6 8.2 7 10.6 11.4 5.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>做完回读核对</li>
+          <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2563eb"/><path d="M4.6 8.2 7 10.6 11.4 5.8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>结果可一键撤销</li>
+        </ul>
+      </article>
     </div>
   </div>
 </section>
 
 <section id="can">
   <div class="wrap">
-    <p class="kicker">能做什么</p>
-    <h2>六个技能，覆盖整理老客户的每一步</h2>
-    <p class="sect-lead">不用敲命令，说一句「帮我整理企微客户」就会进入整理流程。</p>
-    <div class="feats">
-      <div class="feat">
+    <div class="sec-head">
+      <p class="kicker">能做什么</p>
+      <h2>六个技能，覆盖整理老客户的每一步</h2>
+      <p class="sect-lead">不用敲命令，说一句「帮我整理企微客户」就会进入整理流程。</p>
+    </div>
+    <div class="skills">
+      <article class="skill">
         <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 12l4-4M6 8l-2 2a3 3 0 0 0 4 4l2-2M14 12l2-2a3 3 0 0 0-4-4l-2 2"/></svg></div>
-        <div><h3>连接与诊断 <code>connect</code></h3><p>检测企业 ID、Secret、可信 IP 和接口权限，哪里不通就说哪里，按错误码解释。</p></div>
-      </div>
-      <div class="feat">
+        <h3>连接与诊断 <code>connect</code></h3>
+        <p>检测企业 ID、Secret、可信 IP 和接口权限，哪里不通就说哪里，按错误码解释。</p>
+      </article>
+      <article class="skill">
         <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h12M4 10h12M4 15h7"/></svg></div>
-        <div><h3>客户整理 <code>organize</code></h3><p>盘点、问诊、定分类、生成方案、试跑、全量执行、回读核对、撤销，一条链路走完。</p></div>
-      </div>
-      <div class="feat">
+        <h3>客户整理 <code>organize</code></h3>
+        <p>盘点、问诊、定分类、生成方案、试跑、全量执行、回读核对、撤销，一条链路走完。</p>
+      </article>
+      <article class="skill">
         <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10l5 5 9-10"/></svg></div>
-        <div><h3>标签与备注 <code>tags</code></h3><p>建标签组和标签、给客户打标签、批量改备注，每一步先出清单、后动手。</p></div>
-      </div>
-      <div class="feat">
+        <h3>标签与备注 <code>tags</code></h3>
+        <p>建标签组和标签、给客户打标签、批量改备注，每一步先出清单、后动手。</p>
+      </article>
+      <article class="skill">
         <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="8" r="2.5"/><circle cx="14" cy="8" r="2.5"/><path d="M2.5 16c.5-2.5 2.3-3.5 4.5-3.5S11 13.5 11.5 16M11.5 15.5c.4-2 2-3 4-3 1.3 0 2 .5 2 .5"/></svg></div>
-        <div><h3>客户群与交接 <code>groups</code></h3><p>客户群、群成员、离职未分配的客户和继承情况，先查清再决定转给谁。</p></div>
-      </div>
-      <div class="feat">
+        <h3>客户群与交接 <code>groups</code></h3>
+        <p>客户群、群成员、离职未分配的客户和继承情况，先查清再决定转给谁。</p>
+      </article>
+      <article class="skill">
         <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9l14-5-4 13-3-5-7-3z"/></svg></div>
-        <div><h3>群发与朋友圈 <code>reach</code></h3><p>按标签发群发任务、发朋友圈，回读发送结果；涉及发送的一律走确认单。</p></div>
-      </div>
-      <div class="feat">
+        <h3>群发与朋友圈 <code>reach</code></h3>
+        <p>按标签发群发任务、发朋友圈，回读发送结果；涉及发送的一律走确认单。</p>
+      </article>
+      <article class="skill">
         <div class="ic"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 16V9M10 16V4M16 16v-5"/></svg></div>
-        <div><h3>数据与活码 <code>insights</code></h3><p>员工行为数据、渠道活码、员工姓名部门、应用信息，只读查询，随时问。</p></div>
-      </div>
+        <h3>数据与活码 <code>insights</code></h3>
+        <p>员工行为数据、渠道活码、员工姓名部门、应用信息，只读查询，随时问。</p>
+      </article>
     </div>
   </div>
 </section>
 
 <section id="guard">
   <div class="wrap">
-    <p class="kicker">两条硬约束</p>
-    <h2>看不见的地方，替你拦两道</h2>
-    <p class="sect-lead">写进插件护栏和说明里的两条规则，防的是「AI 一顺手就做了」。</p>
+    <div class="sec-head">
+      <p class="kicker">两条硬约束</p>
+      <h2>看不见的地方，替你拦两道</h2>
+      <p class="sect-lead">写进护栏规则和技能说明里的两条规则，防的是「AI 一顺手就做了」。</p>
+    </div>
     <div class="guards">
       <div class="guard">
         <h3><i></i>手机号不进对话</h3>
@@ -337,18 +605,23 @@ footer a:hover{color:var(--ink)}
     <div class="install">
       <div>
         <p class="kicker">安装</p>
-        <h2>一行装上，开箱就用</h2>
-        <p>需要 Claude Code，以及 Python 3.10 或以上。数据默认放在当前文件夹的 <code>数据/</code> 里。</p>
+        <h2>复制一句，发给你的 Agent 就能装</h2>
+        <p class="install-p">需要 Python 3.10 或以上，外加任意一款能读技能、能跑命令的 Agent。数据默认放在当前文件夹的 <code>数据/</code> 里。</p>
         <div class="cmd">
-          <code id="cmd2">/plugin install wecom-crm --marketplace ikevss/ikev-wecom-tags</code>
+          <code id="cmd2">帮我安装企微客户整理技能：把 https://github.com/ikevss/ikev-wecom-tags 克隆到本地，在仓库根目录运行 python scripts/install_skills.py（自动识别你的技能目录），装好后告诉我。</code>
           <button type="button" data-copy="cmd2">复制</button>
         </div>
+        <span id="copy-status" class="sr-only" role="status" aria-live="polite"></span>
+        <p class="install-alt">Claude Code 用户也可以直接装：在会话里输入 <code>/plugin install wecom-crm --marketplace ikevss/ikev-wecom-tags</code>。想手动装：在仓库根目录跑 <code>python scripts/install_skills.py --target &lt;技能目录&gt;</code>，例如 <code>~/.workbuddy/skills</code>、<code>.trae/skills</code>、<code>.cursor/skills</code>、<code>~/.agents/skills</code>；脚本会把 6 个技能复制过去并把路径改成你电脑上的位置。</p>
+        <div class="install-cta">
+          <a class="btn btn-white" href="https://github.com/ikevss/ikev-wecom-tags" target="_blank" rel="noopener">去 GitHub 看看</a>
+        </div>
       </div>
-      <ol>
-        <li>装好后在 Claude Code 里说：<b>帮我整理企微客户</b></li>
-        <li>按引导到本机网页填企业 ID 和 Secret，点「开始盘点」</li>
-        <li>跟 AI 聊几个业务问题，拍板一套分类方案</li>
-        <li>在网页上确认：先试跑 10 条，再全量执行</li>
+      <ol class="install-steps">
+        <li><i>1</i><span>装好后在对话里说：<b>帮我整理企微客户</b></span></li>
+        <li><i>2</i><span>按引导到本机网页填企业 ID 和 Secret，点「开始盘点」</span></li>
+        <li><i>3</i><span>跟 AI 聊几个业务问题，拍板一套分类方案</span></li>
+        <li><i>4</i><span>在网页上确认：先试跑 10 条，再全量执行</span></li>
       </ol>
     </div>
   </div>
@@ -356,12 +629,14 @@ footer a:hover{color:var(--ink)}
 
 <section id="faq">
   <div class="wrap">
-    <p class="kicker">常见问题</p>
-    <h2>动手之前，你可能想知道</h2>
+    <div class="sec-head">
+      <p class="kicker">常见问题</p>
+      <h2>动手之前，你可能想知道</h2>
+    </div>
     <div class="faq">
       <details>
         <summary>我的客户数据会离开电脑吗？</summary>
-        <p>不会上传到任何第三方服务器。插件只调用企业微信官方接口，读到的东西写在你本机的 <code>数据/</code> 文件夹里；凭证也只存在这台电脑。</p>
+        <p>不会上传到任何第三方服务器。它只调用企业微信官方接口，读到的东西写在你本机的 <code>数据/</code> 文件夹里；凭证也只存在这台电脑。</p>
       </details>
       <details>
         <summary>会不会把客户标签改乱、备注改错？</summary>
@@ -369,7 +644,7 @@ footer a:hover{color:var(--ink)}
       </details>
       <details>
         <summary>有什么前提门槛？</summary>
-        <p>需要一个企业微信自建应用，并满足企业微信的「企业可信 IP」要求——这是官方接口的硬门槛，插件刚装好时会带你一步步检查和配置。</p>
+        <p>需要一个企业微信自建应用，并满足企业微信的「企业可信 IP」要求——这是官方接口的硬门槛，刚装好时会带你一步步检查和配置。</p>
       </details>
       <details>
         <summary>现在哪些功能已经验证过？</summary>
@@ -380,18 +655,56 @@ footer a:hover{color:var(--ink)}
 </section>
 </main>
 
-<footer>
+<footer class="site-foot">
   <div class="wrap">
-    <div class="fb">
-      <svg width="20" height="20" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="3" width="16" height="5" rx="2.5" fill="#222326"/><rect x="1" y="9" width="11" height="5" rx="2.5" fill="#222326"/><rect x="1" y="15" width="13" height="5" rx="2.5" fill="#222326"/><circle cx="18" cy="17.5" r="2.6" fill="#f38e38"/></svg>
-      ikev企微客户标签助手
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="brand" href="#top">
+          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="3" width="16" height="5" rx="2.5" fill="#222326"/><rect x="1" y="9" width="11" height="5" rx="2.5" fill="#222326"/><rect x="1" y="15" width="13" height="5" rx="2.5" fill="#222326"/><circle cx="18" cy="17.5" r="2.6" fill="#f38e38"/></svg>
+          <span>ikev企微客户标签助手</span>
+        </a>
+        <p class="foot-tag">把企业微信里的老客户，理出秩序。</p>
+        <p class="foot-cp">© 2026 ikev企微客户标签助手 · MIT 许可</p>
+      </div>
+      <div class="foot-cols">
+        <div class="foot-col">
+          <p class="foot-h">页面</p>
+          <ul>
+            <li><a href="#pain">解决什么</a></li>
+            <li><a href="#how">怎么用</a></li>
+            <li><a href="#can">能做什么</a></li>
+            <li><a href="#agents">支持 Agent</a></li>
+            <li><a href="#install">安装</a></li>
+          </ul>
+        </div>
+        <div class="foot-col">
+          <p class="foot-h">资源</p>
+          <ul>
+            <li><a href="https://github.com/ikevss/ikev-wecom-tags" target="_blank" rel="noopener">GitHub 仓库</a></li>
+            <li><a href="https://github.com/ikevss/ikev-wecom-tags/issues" target="_blank" rel="noopener">反馈问题</a></li>
+            <li><a href="https://github.com/ikevss/ikev-wecom-tags/blob/main/LICENSE" target="_blank" rel="noopener">MIT 许可</a></li>
+            <li><a href="#faq">常见问题</a></li>
+          </ul>
+        </div>
+      </div>
     </div>
-    <div>把企业微信里的老客户，理出秩序 · MIT 许可 · 2026</div>
-    <div><a href="https://github.com/ikevss/ikev-wecom-tags" target="_blank" rel="noopener">GitHub 仓库</a> · <a href="https://github.com/ikevss/ikev-wecom-tags/issues" target="_blank" rel="noopener">反馈问题</a></div>
+    <div class="foot-mark" aria-hidden="true">IKEV</div>
   </div>
 </footer>
 
 <script>
+/* 顶栏：滚过首屏顶部后收成悬浮胶囊 */
+(function(){
+  var nav=document.getElementById('navbar');
+  if(!nav) return;
+  var onScroll=function(){
+    var y=window.scrollY||document.documentElement.scrollTop||0;
+    nav.classList.toggle('is-stuck',y>16);
+  };
+  window.addEventListener('scroll',onScroll,{passive:true});
+  onScroll();
+})();
+
 /* 复制安装命令 */
 document.querySelectorAll('[data-copy]').forEach(function(btn){
   btn.addEventListener('click',function(){

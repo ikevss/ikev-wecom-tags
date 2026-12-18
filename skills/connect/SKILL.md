@@ -5,6 +5,8 @@ description: 连接企业微信并逐项检测。按十步带用户拿企业 ID 
 
 # 连接与诊断
 
+> **路径说明（任何 Agent 通用）**：下文命令里的 `${CLAUDE_PLUGIN_ROOT}` 指本技能包根目录（含 `skills/`、`app/`、`scripts/` 的文件夹）。Claude Code 会自动替换；其他 Agent 请把它换成本仓库的绝对路径再执行——本文件在 `<根目录>/skills/<技能名>/SKILL.md`，往上两级就是根目录；用 `python scripts/install_skills.py --target <技能目录>` 安装的副本里，已经写好了绝对路径。
+
 把用户的电脑连上企业微信官方接口。全程十步，每一步你只领一件小事。规矩只有一条：**一次只说一步，等他回「好了」再说下一步。**
 
 ## 铁律
@@ -16,7 +18,7 @@ description: 连接企业微信并逐项检测。按十步带用户拿企业 ID 
 
 ## 每次接手第一步
 
-在用户当前文件夹跑（`${CLAUDE_PLUGIN_ROOT}` 是本插件的安装目录）：
+在用户当前文件夹跑（`${CLAUDE_PLUGIN_ROOT}` 是本技能包的安装目录）：
 
 ```
 python "${CLAUDE_PLUGIN_ROOT}/app/console.py" status
@@ -28,7 +30,7 @@ python "${CLAUDE_PLUGIN_ROOT}/app/console.py" status
 | --- | --- | --- |
 | connect | 还没连上 | 见下「十步」；若 `url` 为 null，先跑 `python "${CLAUDE_PLUGIN_ROOT}/app/console.py" start`（后台运行，自动打开浏览器） |
 | overview | 连上了，没数据 | 让用户在网页点「开始盘点」 |
-| classify / plan / report | 已经连上了 | 转 `/wecom-crm:organize` |
+| classify / plan / report | 已经连上了 | 转整理技能（`skills/organize/SKILL.md`） |
 
 - 控制台已在跑：`python "${CLAUDE_PLUGIN_ROOT}/app/console.py" open connect` 把他带到连接页。
 - 用户说「打不开」「页面没了」→ 重新 `start`。

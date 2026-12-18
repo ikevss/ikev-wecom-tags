@@ -5,6 +5,8 @@ description: 管企业微信员工行为数据、渠道活码、员工姓名与�
 
 # 员工行为数据、渠道活码、员工姓名部门、应用信息
 
+> **路径说明（任何 Agent 通用）**：下文命令里的 `${CLAUDE_PLUGIN_ROOT}` 指本技能包根目录（含 `skills/`、`app/`、`scripts/` 的文件夹）。Claude Code 会自动替换；其他 Agent 请把它换成本仓库的绝对路径再执行——本文件在 `<根目录>/skills/<技能名>/SKILL.md`，往上两级就是根目录；用 `python scripts/install_skills.py --target <技能目录>` 安装的副本里，已经写好了绝对路径。
+
 管员工维度的数据读取规则，以及渠道活码和应用信息的已知边界。
 
 ## 现在能做 / 还不能做

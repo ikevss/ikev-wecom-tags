@@ -1,13 +1,54 @@
 # ikev企微客户标签助手（wecom-crm）
 
-把企业微信里的老客户，理出秩序。
+**把企业微信里的老客户，理出秩序。**
 
-一个 Claude Code 插件：在对话里整理企业微信里的存量客户——连接检测、盘点、分类方案、批量打企业标签和改备注、回读核对、撤销。
+![整理前 → 整理后：备注和标签被批量整理好（示意数据）](assets/readme/effect.png)
+
+一个**不挑 Agent** 的企业微信客户整理技能：在对话里整理企业微信里的存量客户——连接检测、盘点、分类方案、批量打企业标签和改备注、回读核对、撤销。
 只走企业微信官方接口，不托管账号，客户数据留在用户本机。
+
+技能按通用的 `SKILL.md` 标准写成，脚本和确认网页都在自己电脑上跑，不绑定某一家 Agent：
+
+- **国外三大巨头**：Claude Code（Anthropic）、Codex（OpenAI）、Gemini CLI（Google）
+- **国内主流**：WorkBuddy（腾讯）、千问办公（阿里）、TRAE（字节跳动）、Qoder（阿里，原通义灵码）、豆包工作（字节跳动）
+- 以及 Cursor、GitHub Copilot、OpenCode 等任何支持 `SKILL.md` 的 Agent
+
+## 界面截图
+
+![首屏：展示页与演示动画](assets/readme/landing.png)
+
+![适配的 Agent：品牌 logo 滚动条](assets/readme/agents.png)
+
+![本机控制台：连接页](assets/readme/console.png)
 
 ## 装法
 
-在 Claude Code 里一行装上：
+### 任意 Agent：复制这句话发给它
+
+```
+帮我安装企微客户整理技能：把 https://github.com/ikevss/ikev-wecom-tags 克隆到本地，在仓库根目录运行 python scripts/install_skills.py（自动识别你的技能目录），装好后告诉我。
+```
+
+脚本会找本机已有的常见技能目录（`~/.workbuddy/skills`、`~/.claude/skills`、`~/.trae/skills`、`~/.cursor/skills`、`~/.agents/skills` 等），把 6 个技能复制过去，并把副本里的路径改成你电脑上的位置；一个都没找到会停下，提示用 `--target` 指定。
+
+也可以手动在仓库根目录跑一行：
+
+```
+python scripts/install_skills.py --target <技能目录>
+```
+
+常见技能目录（以各 Agent 自己的文档为准）：
+
+| Agent | 技能目录（举例） |
+|---|---|
+| WorkBuddy | `~/.workbuddy/skills/` |
+| TRAE | `.trae/skills/` |
+| Cursor | `.cursor/skills/` |
+| 通用约定 | `.agents/skills/` |
+
+也可以把整个仓库放进你的工作文件夹：根目录的 `AGENTS.md` 就是给任意 Agent 的入口（技能在哪、路径怎么换、两条硬约束），读 `AGENTS.md` 的 Agent 直接就能用。
+
+### Claude Code（一行装）
 
 ```
 /plugin install wecom-crm --marketplace ikevss/ikev-wecom-tags
@@ -28,6 +69,8 @@ claude --plugin-dir "代码/wecom-crm"
 
 需要 Python 3.10 以上。
 
+> 说明：`hooks/guard.py` 的两条护栏是 Claude Code 的钩子（`hooks/hooks.json`）；其他 Agent 里靠 `skills/` 说明中的同款规则约束，不启用钩子。
+
 ## 目录
 
 ```
@@ -35,6 +78,7 @@ claude --plugin-dir "代码/wecom-crm"
 .claude-plugin/marketplace.json 单仓库 marketplace 清单（source 指向 ./）
 .claude-plugin/icon.png        图标（1024 正方形）
 LICENSE                         MIT
+AGENTS.md                      任意 Agent 的入口（技能路径、两条硬约束）
 skills/connect/                连接与诊断（含第 0 关）
 skills/organize/               客户整理（盘点 → 问诊 → 方案 → 执行 → 成果）
 skills/tags/                   标签与备注
@@ -45,11 +89,14 @@ agents/growth-advisor.md       私域营销专家（定分类方案）
 hooks/guard.py                 两条硬约束
 app/                           本机控制台（console.py）和网页
 scripts/                       批量执行器、名单匹配、规则转方案、只读查询（wecom_read.py）
+scripts/install_skills.py      把 6 个技能装到任意 Agent 的技能目录
 app/writes.py                  写操作确认单的规则表（9 项写能力的接口、校验、人话说明）
 assets/引导图/                 10 张打码后的企微后台截图
+assets/readme/                 README 配图（效果示意图 + 界面截图）
+docs/index.html                产品介绍页（GitHub Pages）
 ```
 
-命令：`/wecom-crm:connect`、`/wecom-crm:organize`、`/wecom-crm:tags`、`/wecom-crm:groups`、`/wecom-crm:reach`、`/wecom-crm:insights`。
+命令：`/wecom-crm:connect`、`/wecom-crm:organize`、`/wecom-crm:tags`、`/wecom-crm:groups`、`/wecom-crm:reach`、`/wecom-crm:insights`（Claude Code 里的斜杠命令）。
 用户不敲命令也能用——说「帮我整理企微客户」就会自动进 `organize`。
 
 ## 两条硬约束（hooks/guard.py）
