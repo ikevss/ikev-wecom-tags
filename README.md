@@ -96,12 +96,12 @@ assets/readme/                 README 配图（效果示意图 + 界面截图）
 docs/index.html                产品介绍页（GitHub Pages）
 ```
 
-命令：`/wecom-crm:connect`、`/wecom-crm:organize`、`/wecom-crm:tags`、`/wecom-crm:groups`、`/wecom-crm:reach`、`/wecom-crm:insights`（Claude Code 里的斜杠命令）。
-用户不敲命令也能用——说「帮我整理企微客户」就会自动进 `organize`。
+6 个技能：`connect`（连接检测）、`organize`（整理客户，主流程）、`tags`（标签与备注）、`groups`（客户群、离职继承）、`reach`（群发、朋友圈）、`insights`（员工行为、活码）。
+任何 Agent 都不用记命令——说「帮我整理企微客户」就会自动进 `organize`。Claude Code 里还可以用斜杠命令 `/wecom-crm:organize` 等 6 个（每个技能对应一个）。
 
 ## 两条硬约束（hooks/guard.py）
 
-1. **手机号不进对话。** 带手机号的文件（`contacts.csv`、审核清单）不许 AI 直接读出来。
+1. **手机号不进对话。** 带手机号的文件（`contacts.csv`、审核清单）不许 AI 直接读出来；控制台令牌文件 `数据/.console.json` 也不许读。
 2. **写操作不许 AI 自己发起。** 建标签、打标签、改备注、撤销、确认单执行只能由用户在本机网页上点确认。
 
 这是护栏，不是安全边界：它拦的是常规写法（直接读文件、跑 `apply --yes`、curl 调接口），绕过去的方法有的是。

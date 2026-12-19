@@ -203,6 +203,7 @@ def run(box):
 
     section("安全与拦截")
     check("没令牌不能调接口", call("/api/state", token=None)[0] == 401)
+    check("令牌不对不能调接口", call("/api/state", token="wrong-token")[0] == 401)
     check("伪造来源地址被拒", call("/api/state", host="evil.example.com")[0] == 403)
     check("没连接时不能盘点", call("/api/pull", {})[0] == 400)
     check("没连接时不能执行", call("/api/run", {"kind": "pilot", "confirm": "yes"})[0] == 400)
@@ -328,6 +329,14 @@ def run(box):
     p = sh(box, pr, "--contacts", "数据/contacts.csv", "--rules", "数据/规则/来源.pack", "--out", "数据/t_plan.csv")
     check("明文规则改过后，自动用明文而不是旧加密包", p.returncode == 0 and "比加密包新" in p.stdout)
     sh(box, box / "代码" / "wecom-crm" / "app" / "console.py", "use-plan", "plan.csv")
+    outside = box / "outside_plan.csv"
+    outside.write_text("客户昵称\n张三\n", encoding="utf-8")
+    p = sh(box, box / "代码" / "wecom-crm" / "app" / "console.py", "use-plan", "../outside_plan.csv")
+    check("use-plan 不接受 数据/ 以外的文件（../ 穿不出去）", p.returncode != 0,
+          (p.stdout + p.stderr)[-160:])
+    check("use-plan 被拒后方案文件没被改掉", call("/api/state")[1]["facts"].get("plan_file") == "plan.csv")
+    sh(box, box / "代码" / "wecom-crm" / "app" / "console.py", "use-plan", "plan.csv")   # 没被拒时复位，别连带后面的用例
+    outside.unlink()
 
     _, pl = call("/api/plan")
     check("方案覆盖数正确", pl["rows"] == covered_ex, f"{pl['rows']} / {covered_ex}")
@@ -817,12 +826,21 @@ def run(box):
     # 护栏：AI 不能自己确认写操作
     guard = box / "代码" / "wecom-crm" / "hooks" / "guard.py"
 
-    def hook(cmd):
-        payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
-                              "tool_input": {"command": cmd}, "cwd": str(box)})
+    def hook_tool(tool, inp):
+        payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": tool,
+                              "tool_input": inp, "cwd": str(box)})
         r = subprocess.run([sys.executable, str(guard)], input=payload, capture_output=True,
                            text=True, encoding="utf-8", errors="replace", env=ENV)
         return r.stdout
+
+    def hook(cmd):
+        return hook_tool("Bash", {"command": cmd})
+
+    def hook_reason(out):
+        try:
+            return json.loads(out)["hookSpecificOutput"]["permissionDecisionReason"]
+        except Exception:
+            return ""
 
     out = hook('curl -X POST http://127.0.0.1:8765/api/writes/confirm -H "X-Token: x" -d "{}"')
     check("护栏：AI 直接调确认接口会被拦", "deny" in out, out[:200])
@@ -830,6 +848,22 @@ def run(box):
     check("护栏：AI 直接调写入函数会被拦", "deny" in out, out[:200])
     out = hook('python app/console.py write-ask remark --data "{}"')
     check("护栏：生成确认单（还没写）不拦", out.strip() == "", out[:200])
+    out = hook('node -e "fetch(\'http://127.0.0.1:8765/api/run\', {method: \'POST\'})"')
+    check("护栏：node -e 里发请求调写入接口也会被拦", "deny" in out, out[:200])
+    out = hook("node -e \"fetch('https://qyapi.weixin.qq.com/cgi-bin/gettoken')\"")
+    check("护栏：node -e 里直连企业微信接口也会被拦", "deny" in out, out[:200])
+    tokfile = box / "数据" / ".console.json"
+    tokfile.write_text('{"port": 1, "token": "abc"}', encoding="utf-8")
+    out = hook("cat 数据/.console.json")
+    check("护栏：cat 控制台令牌文件会被拦", "deny" in out and "令牌" in hook_reason(out), out[:200])
+    out = hook_tool("Read", {"file_path": str(tokfile)})
+    check("护栏：Read 控制台令牌文件会被拦", "deny" in out and "令牌" in hook_reason(out), out[:200])
+    tokfile.unlink()
+    tmpcsv = box / "数据" / "导出名单.csv.tmp"
+    tmpcsv.write_text("客户昵称,手机号\n测试,13800000000\n", encoding="utf-8")
+    out = hook("cat 数据/导出名单.csv.tmp")
+    check("护栏：cat 带手机号的 .csv.tmp 临时文件会被拦", "deny" in out, out[:200])
+    tmpcsv.unlink()
 
     section("收尾")
     (box / "数据" / "logs").mkdir(exist_ok=True)

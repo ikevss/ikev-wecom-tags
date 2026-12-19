@@ -20,6 +20,7 @@ ikev企微客户标签助手 · 本机控制台
 """
 
 import csv
+import hmac
 import io
 import json
 import os
@@ -1184,7 +1185,8 @@ class Handler(BaseHTTPRequestHandler):
         if host not in ("127.0.0.1", "localhost"):
             self._send(403, {"error": "forbidden"})
             return False
-        if self.path.startswith("/api/") and self.headers.get("X-Token") != TOKEN:
+        if self.path.startswith("/api/") and not hmac.compare_digest(
+                (self.headers.get("X-Token") or "").encode("utf-8"), TOKEN.encode("utf-8")):
             self._send(401, {"error": "令牌不对，请从 AI 给的链接重新打开"})
             return False
         return True
@@ -1480,7 +1482,14 @@ def main(argv):
             update(lambda acc: acc["facts"].pop("plan_file", None))
             print("方案页已清空")
             return 0
-        if len(argv) < 2 or not (DATA / argv[1]).exists():
+        inside = False
+        if len(argv) > 1:
+            try:
+                pf = (DATA / argv[1]).resolve()
+                inside = pf.is_file() and pf.is_relative_to(DATA.resolve())   # 只认 数据/ 里的文件，../ 穿不出去
+            except (OSError, ValueError):
+                inside = False
+        if not inside:
             print("用法：use-plan <计划文件>（文件要在 数据/ 里） 或 use-plan --clear")
             return 1
         update(lambda acc: acc["facts"].__setitem__("plan_file", argv[1]))
