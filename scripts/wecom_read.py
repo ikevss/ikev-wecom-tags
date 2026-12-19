@@ -70,7 +70,7 @@ def _load_creds():
     corp = corp or (cfg.get("corp_id") or "").strip()
     sec = sec or (cfg.get("secret") or "").strip()
     if not corp or not sec:
-        fail("还没连接企业微信：先在网页上完成连接（见 /wecom-crm:connect），或者告诉我用哪个企业的凭证。")
+        fail("还没连接企业微信：先在网页上完成连接（运行 python app/console.py start 打开网页），或者告诉我用哪个企业的凭证。")
     return corp, sec
 
 
@@ -375,7 +375,8 @@ def cmd_behavior(W, args):
     else:
         try:
             d = _api(W, "externalcontact/get_follow_user_list")
-            uids = [x.get("userid") for x in d.get("follow_user", []) or [] if x.get("userid")]
+            uids = [x.get("userid") if isinstance(x, dict) else x for x in d.get("follow_user", []) or []]
+            uids = [u for u in uids if u]
         except Exception:
             d = _api(W, "user/list", query={"department_id": 1, "fetch_child": 1})
             uids = [x.get("userid") for x in d.get("userlist", []) or [] if x.get("userid")]

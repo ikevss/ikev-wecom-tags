@@ -246,12 +246,21 @@ def split_list(value):
 
 
 def get_follow_users():
+    """配置了客户联系功能的成员 userid 列表（官方返回字符串数组，也兼容对象写法）。"""
     data = api("externalcontact/get_follow_user_list")
-    return data.get("follow_user", [])
+    if data.get("errcode", 0) != 0:
+        die(f"读取成员列表失败：{data.get('errcode')} {data.get('errmsg')}")
+    out = []
+    for x in data.get("follow_user", []) or []:
+        uid = x.get("userid") if isinstance(x, dict) else x
+        if uid:
+            out.append(uid)
+    return out
 
 
 def list_contacts(userid):
-    """返回该成员名下全部客户 external_userid（自动翻页）。"""
+    """返回该成员名下全部客户 external_userid（自动翻页）。
+    接口报错就停下（不静默跳过，否则会用残缺名单覆盖旧文件）；84061 表示该成员名下没有客户，正常。"""
     result = []
     cursor = ""
     while True:
@@ -259,9 +268,11 @@ def list_contacts(userid):
         if cursor:
             q["cursor"] = cursor
         data = api("externalcontact/list", query=q)
-        if data.get("errcode", 0) != 0:
-            info(f"  跳过 {userid}：{data.get('errcode')} {data.get('errmsg')}")
+        code = data.get("errcode", 0)
+        if code == 84061:  # 该员工名下没有客户，正常
             return result
+        if code:
+            die(f"读取员工 {userid} 的客户失败：{code} {data.get('errmsg')}")
         result.extend(data.get("external_userid", []))
         cursor = data.get("next_cursor", "")
         if not cursor:

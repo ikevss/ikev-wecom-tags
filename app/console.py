@@ -364,7 +364,7 @@ def diagnose(corp_id, secret):
 
     counts = []
     for m in members:
-        uid = m.get("userid")
+        uid = m.get("userid") if isinstance(m, dict) else m
         if not uid:
             continue
         n, cursor = 0, ""
@@ -660,7 +660,7 @@ def task_pull():
     members = w.get_follow_users()
     pairs = []
     for m in members:
-        uid = m.get("userid")
+        uid = m.get("userid") if isinstance(m, dict) else m
         if not uid:
             continue
         JOB["msg"] = f"正在清点 {uid} 的客户…"

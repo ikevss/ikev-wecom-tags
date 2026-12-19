@@ -13,7 +13,7 @@
     magic  4B  b"WCRP"
     ver    1B  0x01
     salt  16B  随机
-    ct     N   ���文（HMAC-SHA256 计数器模式异或）
+    ct     N   密文（HMAC-SHA256 计数器模式异或）
     tag   32B  HMAC-SHA256(key, ct)
 
 密钥：

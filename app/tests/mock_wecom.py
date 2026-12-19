@@ -200,7 +200,8 @@ class Handler(BaseHTTPRequestHandler):
 
             if name == "get_follow_user_list":
                 users = sorted({c["userid"] for c in st.raw} | set(EMPTY_MEMBERS))
-                return self._json({"errcode": 0, "follow_user": [{"userid": x, "name": x} for x in users]})
+                # 和官方一致：follow_user 是 userid 字符串数组
+                return self._json({"errcode": 0, "follow_user": users})
 
             if u.path.endswith("/department/list"):
                 return self._json({"errcode": 0, "department": st.departments})

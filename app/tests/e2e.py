@@ -278,6 +278,23 @@ def run(box):
     check("有客户资料读不到时整个盘点停下", j["status"] == "failed", j.get("msg"))
     check("这次也没动旧文件", file_hash(box / "数据" / "contacts.csv") == h0)
     st.fail_always.clear()
+
+    # 脚本层单独拉名单（wecom_contacts.py list）口径必须和控制台一致：
+    # 成员读失败就报错退出、不写残缺文件；名下没客户（84061）属于正常
+    wc = box / "代码" / "wecom-crm" / "scripts" / "wecom_contacts.py"
+    tl = box / "数据" / "t_list.csv"
+    st.fail_always["list"] = {"code": 60011, "after": 0}
+    p = sh(box, wc, "list", "--out", "数据/t_list.csv", "--sleep", "0")
+    check("脚本层拉名单：有成员读不出来时报错退出，不写残缺文件",
+          p.returncode != 0 and "读取员工" in (p.stdout + p.stderr) and not tl.exists(),
+          (p.stdout + p.stderr)[-200:])
+    st.fail_always.clear()
+    p = sh(box, wc, "list", "--out", "数据/t_list.csv", "--sleep", "0")
+    check("脚本层拉名单：全部读成功时写出完整名单（没客户的成员不算失败）",
+          p.returncode == 0 and tl.exists()
+          and len(list(csv.DictReader(tl.open(encoding="utf-8-sig", newline="")))) == total,
+          (p.stdout + p.stderr)[-200:])
+    tl.unlink(missing_ok=True)
     shot("overview", "03-overview", 1900)
 
     section("生成方案（脚本层）")
